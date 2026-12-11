@@ -1,0 +1,454 @@
+/* Savings Pots: a sheet like the spreadsheet, on diary paper (hobonichi style). Day is cream grid paper; Night is
+   plum-navy paper with the same pastels lit up (one base colour, nothing muddy). One colour per person (washi tape
+   with their name, their Savings rows, their rows on Shared), honey for Shared, green for pots that are done, and
+   diary stickers (Human Doing's). The Gantt chart (Settings, on by default): a see-through box over the months
+   each pot is saved in, as a soft box or washi tape. Rows are 2 squares of the paper and months 4, so the grid
+   lines up with the cells. Lines only under each block's name, never between pots (every other pot is shaded). */
+
+:root {
+  --u: 18px;   /* one square of the grid paper */
+  --bg: #FCFAF4; --paper2: #F6F0E4; --surface: #FFFFFF;
+  --grid: rgba(146, 122, 98, .18); --grid2: rgba(146, 122, 98, .36);
+  --ink: #3E362F; --muted: #6E6357; --faint: #A2968A; --onpastel: #3E362F;
+  --line: #E6DCCB; --line2: #D5C8B3; --chip: #EEE6D6; --zebra: rgba(146, 122, 98, .065); --hover: rgba(146, 122, 98, .12);
+  --focus: #7B61D1; --nowtint: rgba(224, 101, 79, .06); --circle: #E0654F;
+  --ok: #3C8C62; --ok-bg: #D7F0DF; --under: #B46A10; --under-bg: #FFEBC7; --over: #D9533D; --over-bg: #FBDDD6;
+  --done: #7FCC98; --donewash: 12%; --hl: 70%;
+  /* The pots' boxes: highlighter pastels, never green (green means done) */
+  --c0: #F7B582; --c1: #F0CF64; --c2: #8FC5EA; --c3: #B8A6E6; --c4: #F2A5C2; --c5: #F59E8C; --c6: #A2B3F0; --c7: #D9C29C; --c8: #DDA6DC;
+  --fill: 34%; --edge-mix: 16%; --bw: 1.6px; --wmix: 70%;
+  --tint-sv: 22%; --tint-pr: 12%; --tint-pp: 7%;
+  --shadow: 0 1px 2px rgba(80, 60, 40, .12), 0 4px 14px rgba(80, 60, 40, .08);
+  --stk-shadow: rgba(90, 60, 80, .3);
+  --name-w: calc(var(--u) * 14); --num-w: calc(var(--u) * 5); --m-w: calc(var(--u) * 4);
+  --hand: 'Hachi Maru Pop', 'Segoe Print', 'Comic Sans MS', cursive;
+  --marker: 'Gaegu', 'Segoe Print', 'Comic Sans MS', cursive;
+  --round: 'Zen Maru Gothic', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --bg: #221E33; --paper2: #2A2541; --surface: #302A49;
+  --grid: rgba(196, 182, 255, .10); --grid2: rgba(196, 182, 255, .24);
+  --ink: #F5EEE2; --muted: #C6BBDB; --faint: #8D82AB; --onpastel: #2B2540;
+  --line: #3B3457; --line2: #4C4469; --chip: #353051; --zebra: rgba(196, 182, 255, .045); --hover: rgba(196, 182, 255, .09);
+  --focus: #CDBDF8; --nowtint: rgba(255, 255, 255, .035); --circle: #FF9F8C;
+  --ok: #95E2B7; --ok-bg: #2B4A40; --under: #F8C57C; --under-bg: #4A3A2A; --over: #FF9F8C; --over-bg: #4D2E3A;
+  --done: #95E2B7; --donewash: 7%; --hl: 30%;
+  --c0: #FFC39C; --c1: #FFE18F; --c2: #A3D6F7; --c3: #CDBDF8; --c4: #FFB8D2; --c5: #FFADA0; --c6: #B9C6FA; --c7: #EAD7B5; --c8: #ECBDEC;
+  --fill: 22%; --edge-mix: 0%; --wmix: 60%;
+  --tint-sv: 17%; --tint-pr: 10%; --tint-pp: 10%;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .28);
+  --stk-shadow: rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #221E33; --paper2: #2A2541; --surface: #302A49;
+    --grid: rgba(196, 182, 255, .10); --grid2: rgba(196, 182, 255, .24);
+    --ink: #F5EEE2; --muted: #C6BBDB; --faint: #8D82AB; --onpastel: #2B2540;
+    --line: #3B3457; --line2: #4C4469; --chip: #353051; --zebra: rgba(196, 182, 255, .045); --hover: rgba(196, 182, 255, .09);
+    --focus: #CDBDF8; --nowtint: rgba(255, 255, 255, .035); --circle: #FF9F8C;
+    --ok: #95E2B7; --ok-bg: #2B4A40; --under: #F8C57C; --under-bg: #4A3A2A; --over: #FF9F8C; --over-bg: #4D2E3A;
+    --done: #95E2B7; --donewash: 7%; --hl: 30%;
+    --c0: #FFC39C; --c1: #FFE18F; --c2: #A3D6F7; --c3: #CDBDF8; --c4: #FFB8D2; --c5: #FFADA0; --c6: #B9C6FA; --c7: #EAD7B5; --c8: #ECBDEC;
+    --fill: 22%; --edge-mix: 0%; --wmix: 60%;
+    --tint-sv: 17%; --tint-pr: 10%; --tint-pp: 10%;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .28);
+    --stk-shadow: rgba(0, 0, 0, .5);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg); color: var(--ink);
+  font: 500 15px/1.4 var(--round);
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+button { font: inherit; color: inherit; }
+
+/* ── The page: the top strip (index tabs for the years), then the sheet on grid paper ── */
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+#top {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 10px 18px;
+  background: var(--paper2); box-shadow: inset 0 -1px 0 var(--grid2); position: relative; z-index: 10;
+}
+:root[data-theme="dark"] #top { background-image:
+    radial-gradient(1.3px 1.3px at 9% 28%, rgba(255, 255, 255, .6), transparent 70%), radial-gradient(1px 1px at 31% 72%, rgba(255, 255, 255, .45), transparent 70%),
+    radial-gradient(1.5px 1.5px at 52% 22%, rgba(255, 236, 190, .55), transparent 70%), radial-gradient(1px 1px at 68% 66%, rgba(255, 255, 255, .4), transparent 70%),
+    radial-gradient(1.3px 1.3px at 79% 30%, rgba(255, 255, 255, .5), transparent 70%), radial-gradient(1px 1px at 94% 74%, rgba(255, 236, 190, .45), transparent 70%); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #top { background-image:
+    radial-gradient(1.3px 1.3px at 9% 28%, rgba(255, 255, 255, .6), transparent 70%), radial-gradient(1px 1px at 31% 72%, rgba(255, 255, 255, .45), transparent 70%),
+    radial-gradient(1.5px 1.5px at 52% 22%, rgba(255, 236, 190, .55), transparent 70%), radial-gradient(1px 1px at 68% 66%, rgba(255, 255, 255, .4), transparent 70%),
+    radial-gradient(1.3px 1.3px at 79% 30%, rgba(255, 255, 255, .5), transparent 70%), radial-gradient(1px 1px at 94% 74%, rgba(255, 236, 190, .45), transparent 70%); }
+}
+.brand { display: inline-flex; align-items: center; gap: 8px; font: 400 19px/1 var(--hand); white-space: nowrap; }
+.brand svg { width: 32px; height: 32px; flex: none; }
+.years { display: flex; gap: 3px; align-self: flex-end; margin-bottom: -10px; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+.years::-webkit-scrollbar { display: none; }
+.years button {
+  border: 0; cursor: pointer; padding: 7px 13px 9px; border-radius: 10px 10px 0 0; background: var(--chip); color: var(--muted);
+  font: 700 14px/1 var(--round); font-variant-numeric: tabular-nums; flex: none;
+}
+.years button:hover { color: var(--ink); }
+.years button[aria-current=true] { background: var(--c1); color: var(--onpastel); }
+.years button.also { background: color-mix(in srgb, var(--c1) 45%, var(--chip)); color: var(--onpastel); }
+.years .addyear { padding: 7px 11px 9px; }
+.seg { display: inline-flex; background: var(--chip); border-radius: 12px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; color: var(--muted); padding: 6px 12px; border-radius: 9px; cursor: pointer; font-size: 13.5px; font-weight: 700; }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.chip {
+  border: 1.5px dashed var(--line2); background: transparent; color: var(--muted);
+  padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; font-weight: 700; white-space: nowrap;
+}
+.chip:hover { color: var(--ink); border-color: var(--faint); }
+.chip[aria-pressed=true] { border-style: solid; border-color: var(--ink); color: var(--ink); background: var(--chip); }
+.spacer { flex: 1; }
+.mock { font-size: 11px; font-weight: 700; color: #7A4F00; background: #FFE4A6; padding: 3px 8px; border-radius: 999px; }
+.sync { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex: none; }
+.sync[data-state=synced] { background: #3BAA6E; }
+.sync[data-state=saving], .sync[data-state=idle] { background: #E7B23A; }
+.sync[data-state=error], .sync[data-state=offline] { background: #D9534F; }
+.themebtn { border: 0; background: var(--chip); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; flex: none; }
+.themebtn:hover { background: var(--hover); }
+.themebtn .stk { width: 27px; height: 27px; }
+.duo { border: 0; background: none; padding: 0; cursor: pointer; display: inline-flex; flex: none; }
+.duo span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 14px; border: 2px solid var(--paper2); }
+.duo span + span { margin-left: -9px; }
+
+#sheet {
+  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 56px; scroll-padding: calc(var(--u) * 3) 0 0 var(--name-w);
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--u) var(--u); background-attachment: local;
+}
+.oops { padding: 40px 20px; text-align: center; color: var(--muted); }
+
+/* ── The sheet ── */
+table.grid { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: max-content; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+col.w-name { width: var(--name-w); }
+col.w-num { width: var(--num-w); }
+col.w-out { width: calc(var(--u) * 6); }
+col.w-diff { width: calc(var(--u) * 6); }
+col.w-by { width: calc(var(--u) * 4); }
+col.w-m { width: var(--m-w); }
+
+.grid tr { background: var(--tint, transparent); }
+.grid th, .grid td { padding: 0; height: calc(var(--u) * 2); white-space: nowrap; font-weight: 500; }
+.grid .c-num, .grid .c-m, .grid .c-diff { text-align: right; }
+.grid.bx .c-m { text-align: center; }
+.grid td.ro, .grid td.c-diff { padding: 0 9px; }
+.grid td.c-m.ro { padding: 0 6px; }
+.grid .c-by { text-align: center; }
+.grid td.c-by, .grid.noby td.c-diff { box-shadow: inset -1.5px 0 0 var(--grid2); }
+.grid td.c-out { color: var(--muted); box-shadow: inset -1.5px 0 0 var(--grid2); position: relative; }
+.grid td.ys { background-image: repeating-linear-gradient(to bottom, var(--grid2) 0 6px, transparent 6px 10px); background-size: 2px 100%; background-repeat: no-repeat; }
+.grid td.now { box-shadow: inset 0 0 0 100px var(--nowtint); }
+
+/* What stays put (the heading row and the names) is opaque paper, with the grid drawn on it too */
+.grid thead th, .grid tbody th.c-name {
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: auto, var(--u) var(--u), var(--u) var(--u);
+}
+
+/* The heading row: big and bold, the months handwritten, this month circled in pen */
+.grid thead th {
+  position: sticky; top: 0; z-index: 3; height: calc(var(--u) * 3); padding: 0 9px 10px; vertical-align: bottom; background-color: var(--paper2);
+  font: 700 14.5px/1.1 var(--round); color: var(--ink); box-shadow: inset 0 -2px 0 var(--grid2); letter-spacing: .01em;
+}
+.grid thead th small { display: block; font-size: 11px; font-weight: 700; color: var(--faint); line-height: 1.1; }
+.grid thead th.c-name { left: 0; z-index: 4; text-align: left; padding-left: 16px; box-shadow: inset 0 -2px 0 var(--grid2), inset -1.5px 0 0 var(--grid2); }
+.grid thead th.c-by, .grid thead th.c-diff, .grid thead th.c-m { text-align: center; }
+.grid thead th.ys { box-shadow: inset 2px 0 0 var(--grid2), inset 0 -2px 0 var(--grid2); }
+.yhead { font: 400 21px/1 var(--hand); }
+.perlabel { margin-left: 8px; font: 700 12px/1 var(--round); color: var(--onpastel); background: var(--c2); padding: 4px 9px 3px; border-radius: 999px; vertical-align: 3px; }
+.mn { display: inline-block; position: relative; font: 700 20px/1 var(--marker); letter-spacing: .01em; }
+.grid thead th.now .mn::after {
+  content: ''; position: absolute; inset: -8px -11px -7px -11px; border: 1.8px solid var(--circle);
+  border-radius: 54% 46% 52% 44% / 50% 56% 44% 52%; transform: rotate(-7deg); pointer-events: none;
+}
+.ytape {   /* a bit of washi tape with the year, on each January when two years show */
+  position: absolute; top: 5px; left: 50%; transform: translateX(-50%) rotate(-4deg);
+  font: 400 11px/1 var(--hand); color: var(--onpastel); padding: 4px 9px 3px; white-space: nowrap;
+  background: radial-gradient(circle, rgba(255, 255, 255, .55) 1.1px, transparent 1.6px) 0 0 / 7px 7px, color-mix(in srgb, var(--c1) 85%, transparent);
+  clip-path: polygon(4px 0, calc(100% - 3px) 0, 100% 30%, calc(100% - 4px) 55%, 100% 80%, calc(100% - 2px) 100%, 3px 100%, 0 75%, 4px 50%, 0 22%);
+}
+
+.grid tbody th.c-name { position: sticky; left: 0; z-index: 2; text-align: left; padding: 0 10px 0 16px; box-shadow: inset -1.5px 0 0 var(--grid2); }
+
+/* The block's name, on washi tape in its colour */
+.grid tr.sec-h th, .grid tr.sec-h td { height: calc(var(--u) * 3); vertical-align: bottom; padding-bottom: 8px; }
+.tape {
+  display: inline-block; font: 400 19px/1 var(--hand); color: var(--onpastel); padding: 9px 22px 7px 20px;
+  transform: rotate(-2deg); transform-origin: left bottom; white-space: nowrap;
+  background: radial-gradient(circle, rgba(255, 255, 255, .6) 1.4px, transparent 2px) 0 0 / 10px 10px, color-mix(in srgb, var(--pc) 80%, transparent);
+  clip-path: polygon(6px 0, calc(100% - 4px) 0, 100% 24%, calc(100% - 6px) 50%, 100% 76%, calc(100% - 3px) 100%, 4px 100%, 0 76%, 6px 50%, 0 24%);
+}
+.doodle { width: 24px; height: 24px; margin-left: 6px; vertical-align: 6px; }
+
+/* Each person's Savings, In pots and Leftover: a wash of their colour, then a dotted line before the pots */
+.grid tr.pr { --tint: color-mix(in srgb, var(--pc) var(--tint-pr), transparent); }
+.grid tr.pr.sv { --tint: color-mix(in srgb, var(--pc) var(--tint-sv), transparent); }
+.grid tr.gap td {
+  height: var(--u); padding: 0;
+  background: radial-gradient(circle, var(--grid2) 1.4px, transparent 1.9px) 0 50% / 9px var(--u) repeat-x;
+}
+.plabel { font: 700 15px/1 var(--round); }
+.grid tr.pr td.ro.c-num { font-weight: 700; }
+.grid td.left { font-weight: 700; }
+.grid td.left.ok { color: var(--ok); }
+
+/* Pots: every other one shaded; a pot that's done goes green and its name gets a highlighter swipe */
+.grid tr.pot.z1 { --tint: var(--zebra); }
+.grid tr.pot:hover { --tint: var(--hover); }
+.grid tr.pot.reached { --tint: color-mix(in srgb, var(--done) var(--donewash), transparent); }
+.grid tr.pot.reached:hover { --tint: color-mix(in srgb, var(--done) calc(var(--donewash) + 8%), transparent); }
+.grid tr.reached .pn { background: linear-gradient(transparent 60%, color-mix(in srgb, var(--done) var(--hl), transparent) 60% 92%, transparent 92%); }
+.nm { display: flex; align-items: center; gap: 8px; min-width: 0; height: calc(var(--u) * 2); }
+.pname { border: 0; background: none; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-width: 0; font: 700 15.5px/1.2 var(--round); text-align: left; }
+.pname .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
+.pname:hover .pn { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
+.pname:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
+.yr { flex: none; font-size: 11.5px; font-weight: 700; padding: 2px 6px 1px; border-radius: 6px; border: 1.3px dashed var(--faint); color: var(--muted); }
+.yr.soft { border-color: transparent; padding-left: 0; }
+.tag { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line2); padding: 0 6px; border-radius: 999px; }
+
+/* Shared: each person's row in their colour, with a coloured edge and their name */
+.grid tr.pot.pp { --tint: color-mix(in srgb, var(--pp) var(--tint-pp), transparent); }
+.grid tr.pot.pp:hover { --tint: color-mix(in srgb, var(--pp) calc(var(--tint-pp) + 9%), transparent); }
+.grid tr.pot.pp.reached { --tint: color-mix(in srgb, var(--done) var(--donewash), transparent); }
+.grid tr.pp th.c-name { box-shadow: inset 5px 0 0 var(--pp), inset -1.5px 0 0 var(--grid2); }
+.grid tr.pp.p1 > td { background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px); background-size: 100% 1.5px; background-repeat: no-repeat; }
+.grid tr.pp.p1 > th.c-name {
+  background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px), linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 100% 1.5px, auto, var(--u) var(--u), var(--u) var(--u); background-repeat: no-repeat, repeat, repeat, repeat;
+}
+.pill {
+  margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--ink);
+  background: var(--surface); border: 1.5px solid var(--wc); padding: 1px 9px 1px 7px; border-radius: 999px;
+}
+.pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--wc); }
+.grid tr.sharedline { --tint: color-mix(in srgb, #F2B33D 12%, transparent); }
+.grid tr.sharedline td { color: var(--muted); }
+
+/* Cells you type in */
+.grid input {
+  all: unset; box-sizing: border-box; display: block; width: 100%; height: calc(var(--u) * 2); padding: 0 9px; position: relative; z-index: 1;
+  text-align: right; font: inherit; color: inherit; border-radius: 6px; cursor: cell; caret-color: var(--focus);
+}
+.grid.bx .c-m input { text-align: center; padding: 0 4px; }
+.grid input:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.grid input:focus { outline: 2px solid var(--focus); outline-offset: -2px; background: var(--surface); cursor: text; }
+.grid input.inh, .grid td.inh { color: var(--faint); }
+.grid input.neg, .grid td.neg { color: var(--over); font-weight: 700; }
+.grid .c-num input { color: var(--ink); }
+.grid td.fnc { cursor: default; }
+.grid .v { position: relative; z-index: 1; }
+
+.ok { color: var(--ok); }
+.under { color: var(--under); }
+.over { color: var(--over); }
+.more { color: var(--muted); }
+.grid td.outside { text-decoration: underline dotted var(--faint); text-underline-offset: 4px; cursor: help; }
+.grid td.c-diff { font-weight: 700; }
+.grid td.c-diff.stuck { text-align: center; padding: 0 2px; overflow: visible; }
+
+/* Needed by: the month on the right of the figures, and a little flag on that month */
+button.due { border: 0; cursor: pointer; font-size: 12.5px; font-weight: 700; padding: 4px 8px 3px; border-radius: 999px; white-space: nowrap; }
+button.due.ok { background: var(--ok-bg); }
+button.due.over { background: var(--over-bg); }
+.grid td.hasflag { position: relative; }
+.flag { position: absolute; z-index: 3; top: 3px; right: 7px; width: 1.8px; height: 30px; border-radius: 1px; background: var(--muted); pointer-events: none; }
+.flag::before { content: ''; position: absolute; left: 1.8px; top: 1px; width: 14px; height: 11px; background: var(--fc); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.flag.ok { --fc: var(--ok); }
+.flag.bad { --fc: var(--over); }
+
+/* ── The Gantt chart: a box from the first month with money to the last, across a new year too ── */
+.grid td.b, .grid td.stub-l, .grid td.stub-r { position: relative; }
+.grid td.b::before, .grid td.stub-l::before, .grid td.stub-r::before {
+  content: ''; position: absolute; z-index: 0; top: 6px; bottom: 6px; left: 0; right: 0; pointer-events: none;
+  background: color-mix(in srgb, var(--bc) var(--fill), transparent);
+  border: var(--bw) solid color-mix(in srgb, var(--bc), var(--ink) var(--edge-mix)); border-left-width: 0; border-right-width: 0;
+}
+.grid td.bs::before { left: 5px; border-left-width: var(--bw); border-radius: 12px 0 0 12px; }
+.grid td.be::before { right: 5px; border-right-width: var(--bw); border-radius: 0 12px 12px 0; }
+.grid td.bs.be::before { border-radius: 12px; }
+/* Still going before or after the months shown: the box fades into Before / After, with the month it starts or ends */
+.grid td.stub-l::before { -webkit-mask-image: linear-gradient(90deg, transparent, #000 85%); mask-image: linear-gradient(90deg, transparent, #000 85%); }
+.grid td.stub-r::before { -webkit-mask-image: linear-gradient(90deg, #000 15%, transparent); mask-image: linear-gradient(90deg, #000 15%, transparent); }
+.from, .to { position: absolute; z-index: 1; top: 50%; transform: translateY(-50%); font: 700 10px/1 var(--round); font-style: normal; color: var(--muted); }
+.from { left: 6px; }
+.to { right: 6px; }
+.grid td.stub-r .v { position: absolute; left: 9px; top: 50%; transform: translateY(-50%); }
+/* Saved after the money was needed: stripes */
+.grid td.late::before { background-image: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--over) 55%, transparent) 0 2px, transparent 2px 7px); }
+
+/* Washi tape boxes: dots, stripes or gingham; white by day, a deeper shade of the tape by night */
+.grid tr { --wp: rgba(255, 255, 255, .62); --wp2: rgba(255, 255, 255, .36); }
+:root[data-theme="dark"] .grid tr { --wp: color-mix(in srgb, var(--bc) 46%, #1B1830); --wp2: color-mix(in srgb, color-mix(in srgb, var(--bc) 46%, #1B1830) 55%, transparent); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .grid tr { --wp: color-mix(in srgb, var(--bc) 46%, #1B1830); --wp2: color-mix(in srgb, color-mix(in srgb, var(--bc) 46%, #1B1830) 55%, transparent); }
+}
+.grid tr {
+  --pat0: radial-gradient(circle, var(--wp) 1.4px, transparent 1.9px) 0 0 / 9px 9px;
+  --pat1: linear-gradient(135deg, var(--wp2) 25%, transparent 25% 50%, var(--wp2) 50% 75%, transparent 75%) 0 0 / 9px 9px;
+  --pat2: linear-gradient(90deg, var(--wp2) 50%, transparent 50%) 0 0 / 9px 9px, linear-gradient(var(--wp2) 50%, transparent 50%) 0 0 / 9px 9px;
+}
+.grid.bx-washi td.b::before, .grid.bx-washi td.stub-l::before, .grid.bx-washi td.stub-r::before {
+  top: 8px; bottom: 8px; border: 0; border-radius: 0; background: var(--pat), color-mix(in srgb, var(--bc) var(--wmix), transparent);
+}
+.grid.bx-washi td.bs::before { left: 4px; background-position: -4px 0; clip-path: polygon(0 10%, 4px 0, 100% 0, 100% 100%, 3px 100%, 0 86%, 4px 70%, 0 52%, 3px 34%); }
+.grid.bx-washi td.be::before { right: 4px; clip-path: polygon(0 0, calc(100% - 3px) 0, 100% 16%, calc(100% - 4px) 34%, 100% 52%, calc(100% - 3px) 70%, 100% 88%, calc(100% - 4px) 100%, 0 100%); }
+.grid.bx-washi td.bs.be::before { clip-path: polygon(0 10%, 4px 0, calc(100% - 3px) 0, 100% 16%, calc(100% - 4px) 34%, 100% 52%, calc(100% - 3px) 70%, 100% 88%, calc(100% - 4px) 100%, 3px 100%, 0 86%, 4px 70%, 0 52%, 3px 34%); }
+.grid.bx-washi td.late::before { background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--over) 55%, transparent) 0 2px, transparent 2px 7px), var(--pat), color-mix(in srgb, var(--bc) var(--wmix), transparent); }
+/* By night the amounts on washi tape get a soft dark edge so they stay easy to read */
+:root[data-theme="dark"] .grid.bx-washi td.b input, :root[data-theme="dark"] .grid.bx-washi td.b .v { text-shadow: 0 0 2px #1B1830, 0 0 3px rgba(27, 24, 48, .9); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .grid.bx-washi td.b input, :root:not([data-theme="light"]) .grid.bx-washi td.b .v { text-shadow: 0 0 2px #1B1830, 0 0 3px rgba(27, 24, 48, .9); }
+}
+
+.grid tr.add th, .grid tr.add td { height: calc(var(--u) * 3); }
+.addbtn { border: 0; background: none; cursor: pointer; color: var(--muted); font: 400 14px/1 var(--hand); padding: 7px 8px; margin-left: -8px; border-radius: 8px; }
+.addbtn:hover { color: var(--ink); background: var(--hover); }
+
+/* ── Stickers: a white die-cut edge, a soft shadow and a little tilt, like a diary ── */
+.stk {
+  display: inline-grid; place-items: center; flex: none; position: relative; z-index: 1; transform: rotate(var(--r, 0deg));
+  filter: drop-shadow(1.4px 0 0 #fff) drop-shadow(-1.4px 0 0 #fff) drop-shadow(0 1.4px 0 #fff) drop-shadow(0 -1.4px 0 #fff) drop-shadow(0 2px 2px var(--stk-shadow));
+}
+.stk-img { display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.stk-emoji { line-height: 1; }
+.stk-word {
+  display: block; white-space: nowrap; font: 700 17px/1 var(--marker); letter-spacing: .02em;
+  padding: .3em .62em .24em; border-radius: 999px; background: var(--c-mid); color: var(--c-on);
+}
+.tsk { width: 27px; height: 27px; }
+.tsk .stk-emoji { font-size: 20px; }
+.tsk.big { width: 46px; height: 46px; }
+.tsk.big .stk-emoji { font-size: 36px; }
+.ssk.k-svg, .ssk.k-emoji { width: 30px; height: 30px; }
+.ssk .stk-emoji { font-size: 22px; }
+
+/* ── Pop-ups ── */
+#dlg { position: fixed; inset: 0; z-index: 50; background: rgba(28, 22, 32, .42); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.dialog {
+  background: var(--surface); color: var(--ink); border-radius: 18px; padding: 20px 20px 16px;
+  width: min(480px, 100%); max-height: calc(100dvh - 32px); overflow: auto; box-shadow: 0 24px 70px rgba(0, 0, 0, .3);
+}
+.dialog.wide { width: min(560px, 100%); }
+.dialog h3 { margin: 0 0 16px; font: 400 20px/1.2 var(--hand); }
+.dialog p { margin: 0 0 12px; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.field { display: grid; gap: 6px; margin: 0 0 14px; }
+.field > span { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.dialog input:not([type=checkbox]), .inp {
+  font: inherit; padding: 9px 11px; border: 1px solid var(--line2); border-radius: 10px; background: var(--surface); color: var(--ink); width: 100%; min-width: 0;
+}
+.dialog input:focus, .inp:focus { outline: 2px solid var(--focus); outline-offset: -1px; border-color: transparent; }
+.dialog input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--focus); margin: 0; flex: none; transform: translateY(3px); }
+.amts { display: flex; gap: 10px; }
+.amt { flex: 1; display: grid; gap: 4px; }
+.amt > span { font-size: 12px; color: var(--muted); }
+.amts .amt:only-child > span { display: none; }
+.duef { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.check { display: flex; align-items: flex-start; gap: 9px; margin: 0 0 12px; font-size: 14px; flex-wrap: wrap; cursor: pointer; }
+.checks { display: flex; gap: 18px; flex-wrap: wrap; }
+.checks .check { margin: 0; }
+.hint { color: var(--muted); font-size: 12px; font-weight: 500; }
+.field .hint { display: block; }
+.err { color: var(--over); font-size: 13px; font-weight: 700; margin: 0 0 10px; }
+.btns { display: flex; align-items: center; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.grow { flex: 1; }
+.btn {
+  font-size: 14px; font-weight: 700; border-radius: 10px; padding: 9px 15px; border: 1px solid transparent;
+  cursor: pointer; background: var(--chip); color: var(--ink); white-space: nowrap;
+}
+.btn.primary { background: var(--ink); color: var(--surface); }
+.btn.ghost { background: transparent; border-color: var(--line2); }
+.btn.ghost:hover { background: var(--hover); }
+.btn.warn { color: var(--over); border-color: transparent; padding-left: 8px; padding-right: 8px; }
+.btn.danger { background: var(--over); color: #fff; }
+.btn.sm { padding: 5px 11px; font-size: 13px; }
+.btn.block { display: block; width: 100%; }
+.btn:disabled { opacity: .5; cursor: default; }
+.picklist { max-height: 52dvh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 4px 14px 8px; }
+.pick-h { font-size: 12px; font-weight: 700; color: var(--muted); margin: 12px 0 4px; display: flex; justify-content: space-between; }
+.pick { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 14px; cursor: pointer; }
+.pick .num { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.linkbtn { border: 0; background: none; padding: 0; cursor: pointer; color: var(--focus); font-size: 13px; font-weight: 700; }
+.swatches { display: flex; gap: 9px; flex-wrap: wrap; }
+.sw { width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--c); cursor: pointer; box-shadow: 0 0 0 2px var(--surface); }
+.sw[aria-pressed=true] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink); }
+.coderow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.coderow code { font-size: 13px; background: var(--chip); padding: 6px 9px; border-radius: 8px; word-break: break-all; }
+.morebtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+/* The sticker picker (a pot's sticker) and the "done" sticker choice (Settings) */
+.stkrow { display: flex; align-items: center; gap: 14px; }
+.stkcur { border: 1.5px dashed var(--line2); background: var(--chip); border-radius: 14px; width: 66px; height: 66px; display: grid; place-items: center; cursor: pointer; padding: 0; }
+.stkpick { margin-top: 8px; border: 1px solid var(--line); border-radius: 14px; padding: 8px 8px 10px; display: grid; gap: 8px; justify-items: start; }
+.stktabs { display: flex; gap: 4px; overflow-x: auto; max-width: 100%; padding-bottom: 2px; scrollbar-width: thin; }
+.stktabs button { flex: none; border: 0; background: transparent; color: var(--muted); font-weight: 700; font-size: 13px; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+.stktabs button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
+.stkgrid { width: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 4px; max-height: 200px; overflow: auto; padding: 2px; }
+.stkbtn { border: 0; background: transparent; border-radius: 10px; height: 50px; display: grid; place-items: center; cursor: pointer; padding: 4px; }
+.stkbtn:hover { background: var(--hover); }
+.stkbtn .stk-img { width: 40px; height: 40px; }
+.stkbtn .stk-emoji { font-size: 30px; }
+.donepick { display: flex; flex-wrap: wrap; gap: 6px; }
+.donepick button { border: 1.5px solid var(--line2); background: var(--surface); border-radius: 12px; padding: 8px 8px 5px; display: grid; justify-items: center; align-content: end; gap: 5px; min-width: 66px; min-height: 66px; cursor: pointer; }
+.donepick button[aria-pressed=true] { border-color: var(--ink); background: var(--chip); }
+.donepick small { font-size: 11px; font-weight: 700; color: var(--muted); }
+.justtick { font-size: 22px; color: var(--ok); font-weight: 700; height: 30px; display: grid; place-items: center; }
+.mixprev { display: flex; align-items: center; }
+.mixprev .stk + .stk { margin-left: -8px; }
+
+#toast {
+  position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
+  background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 12px; display: flex; align-items: center; gap: 16px;
+  font-size: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25); max-width: calc(100vw - 32px);
+}
+#toast button { border: 0; background: none; padding: 0; cursor: pointer; font-weight: 700; color: #FFC23D; }
+:root[data-theme="dark"] #toast button { color: #B5791A; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #toast button { color: #B5791A; } }
+
+/* ── First visit ── */
+#ob {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 20px; overflow: auto; z-index: 40;
+  background-color: var(--bg); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: var(--u) var(--u);
+}
+.obcard { width: min(430px, 100%); background: var(--surface); border-radius: 20px; padding: 28px 24px 22px; box-shadow: var(--shadow); display: grid; gap: 12px; }
+.obcard h1 { margin: 0; font: 400 24px/1.25 var(--hand); }
+.obcard p { margin: 0; }
+.obicon svg { width: 58px; height: 58px; }
+#ob-join, #ob-name { display: flex; gap: 8px; }
+.or { text-align: center; color: var(--muted); font-size: 12px; }
+.note { background: var(--chip); padding: 10px 12px; border-radius: 10px; font-size: 13px; }
+.code { font-family: ui-monospace, Consolas, monospace; font-size: 15px; background: var(--chip); padding: 10px 12px; border-radius: 10px; word-break: break-all; }
+
+/* ── Phones ── */
+@media (max-width: 700px) {
+  :root { --u: 16px; --name-w: calc(var(--u) * 9); }
+  #top { padding: 8px 12px; gap: 8px; }
+  .brand { font-size: 16px; }
+  .brand svg { width: 26px; height: 26px; }
+  .years { order: 5; width: 100%; margin-bottom: -8px; }
+  .seg button { padding: 5px 9px; }
+  table.grid { font-size: 13.5px; }
+  .grid tbody th.c-name, .grid thead th.c-name { padding-left: 10px; }
+  .pname { font-size: 14px; gap: 6px; }
+  .tsk { width: 22px; height: 22px; }
+  .tape { font-size: 16px; padding: 8px 16px 6px 14px; }
+  .yhead { font-size: 18px; }
+  .mn { font-size: 18px; }
+  .pill { font-size: 11px; padding: 1px 7px 1px 5px; }
+  #dlg { align-items: flex-end; padding: 0; }
+  .dialog, .dialog.wide { width: 100%; border-radius: 18px 18px 0 0; max-height: 90dvh; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+}

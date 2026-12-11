@@ -1,0 +1,123 @@
+// Start-up, the top bar (the years, one or two at a time, whose pots, a month or a fortnight, day or night),
+// and redrawing when anything changes. The Gantt chart (off, soft boxes or washi tape) is in Settings.
+
+import * as store from './store.js';
+import * as M from './model.js';
+import { CONFIG, APP } from './config.js';
+import { runOnboarding, ICON } from './onboarding.js';
+import { person, pref, setPref, applyTheme, isDark } from './people.js';
+import { mountGrid, renderGrid } from './grid.js';
+import { potDialog, newYearDialog, settingsDialog } from './dialogs.js';
+import { esc, closeDialog, dialogOpen } from './ui.js';
+import { sticker } from './stickers.js';
+
+const topEl = document.getElementById('top');
+const sheetEl = document.getElementById('sheet');
+const state = {
+  year: +pref('year', M.nowYear()),
+  who: pref('who', null),                       // 'a' | 'b' | 'j' (set to you once you're in)
+  span: pref('span', 1) === 2 ? 2 : 1,          // one year, or two side by side
+  per: pref('per', 'month') === 'fortnight' ? 'fortnight' : 'month',
+  next: !!pref('next', false),
+  done: pref('doneSticker', 'mix'),             // 'mix', a sticker key, or 'off'
+  cheer: pref('cheer', true) !== false,
+  boxes: ['off', 'soft', 'washi'].includes(pref('boxes', 'soft')) ? pref('boxes', 'soft') : 'soft',   // the Gantt chart
+};
+
+applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => render());
+
+const ctx = {
+  get year() { return state.year; },
+  setYear(y) { state.year = y; setPref('year', y); render(); toThisMonth(); },
+  showNext() { if (!state.next) { state.next = true; setPref('next', true); } render(); },
+  setLook(patch) { Object.assign(state, patch); render(); },
+  render: () => render(),
+};
+
+function topbar() {
+  const tabs = M.yearTabs();
+  if (!tabs.includes(state.year)) state.year = tabs.includes(M.nowYear()) ? M.nowYear() : tabs[tabs.length - 1];
+  if (!['a', 'b', 'j'].includes(state.who)) state.who = store.me();
+  const me = person(store.me()), them = person(store.partner());
+  const nextY = state.year + 1, newY = Math.max(...tabs) + 1;
+  const seg = (attr, cur, opts, label) => `<div class="seg" role="group" aria-label="${esc(label)}">${opts.map(([k, l]) =>
+    `<button data-${attr}="${k}" aria-pressed="${String(cur) === String(k)}">${esc(l)}</button>`).join('')}</div>`;
+  topEl.innerHTML = `
+    <span class="brand">${ICON}<span>${esc(APP)}</span></span>
+    <nav class="years" aria-label="Year">${tabs.map(y => `<button data-year="${y}" aria-current="${y === state.year}"${state.span === 2 && y === nextY ? ' class="also"' : ''}>${y}</button>`).join('')}<button class="addyear" data-newyear title="Start ${newY}" aria-label="Start ${newY}">＋</button></nav>
+    ${seg('span', state.span, [[1, '1 year'], [2, '2 years']], 'Years shown')}
+    ${seg('who', state.who, [[store.me(), me.name], [store.partner(), them.name], ['j', 'Shared']], 'Whose pots')}
+    ${seg('per', state.per, [['month', 'Monthly'], ['fortnight', 'Fortnightly']], 'Amounts')}
+    ${state.span === 1 && M.yearHasPots(nextY) ? `<button class="chip" data-next aria-pressed="${state.next}" title="Show ${nextY}’s pots on ${state.year}’s sheet too, to save into them early">＋ ${nextY} pots</button>` : ''}
+    <span class="spacer"></span>
+    ${CONFIG.mock ? '<span class="mock">test server</span>' : ''}
+    <span class="sync" id="syncDot" data-state="${esc(store.getStatus().state)}" title="Sync: ${esc(store.getStatus().state)}"></span>
+    <button class="themebtn" data-theme title="${isDark() ? 'Day' : 'Night'}" aria-label="Switch to ${isDark() ? 'day' : 'night'}">${sticker(isDark() ? 'svg:sun' : 'svg:moon', { key: 'theme', max: 8 })}</button>
+    <button class="duo" data-settings aria-label="You, your partner, the look and sync"><span style="background:${esc(me.color)}">${esc(me.name[0])}</span>${them.here ? `<span style="background:${esc(them.color)}">${esc(them.name[0])}</span>` : ''}</button>`;
+}
+
+function render() {
+  try {
+    topbar();
+    renderGrid(state);
+  } catch (e) {
+    console.error(e);
+    sheetEl.innerHTML = `<div class="oops">Something went wrong drawing the sheet.<br><small>${esc(e.message)}</small></div>`;
+  }
+}
+
+/** On this year's sheet on a phone, the months scroll so this month is in sight (a computer starts at the left). */
+function toThisMonth() {
+  if (state.year !== M.nowYear() || window.innerWidth >= 900) return;
+  const th = sheetEl.querySelector('thead th.now'), name = sheetEl.querySelector('thead th.c-name');
+  if (!th || !name) return;
+  const room = sheetEl.clientWidth - name.offsetWidth;
+  if (th.offsetLeft + th.offsetWidth > sheetEl.scrollLeft + sheetEl.clientWidth) sheetEl.scrollLeft = Math.max(0, th.offsetLeft - name.offsetWidth - room / 3);
+}
+
+// Redraw at most once a frame. Your partner's changes wait while you're typing in a cell or in a pop-up.
+let queued = false, waiting = false;
+function schedule(source) {
+  const a = document.activeElement;
+  const typing = a && a.matches && a.matches('#sheet input[data-k]') && a.value !== (a.dataset.orig ?? '');
+  if (source === 'remote' && (typing || dialogOpen())) { waiting = true; return; }
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => { queued = false; render(); });
+}
+const caughtUp = () => { if (waiting) { waiting = false; schedule('local'); } };
+sheetEl.addEventListener('focusout', () => setTimeout(caughtUp, 0));
+document.addEventListener('dialogclosed', caughtUp);
+
+topEl.addEventListener('click', e => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.year) return ctx.setYear(+t.dataset.year);
+  if (t.hasAttribute('data-newyear')) return newYearDialog(ctx);
+  if (t.dataset.span) { state.span = +t.dataset.span; setPref('span', state.span); return render(); }
+  if (t.dataset.who) { state.who = t.dataset.who; setPref('who', state.who); return render(); }
+  if (t.dataset.per) { state.per = t.dataset.per; setPref('per', state.per); return render(); }
+  if (t.hasAttribute('data-next')) { state.next = !state.next; setPref('next', state.next); return render(); }
+  if (t.hasAttribute('data-theme')) { setPref('theme', isDark() ? 'light' : 'dark'); applyTheme(); return render(); }
+  if (t.hasAttribute('data-settings')) settingsDialog(ctx);
+});
+mountGrid(sheetEl, {
+  openPot: (row, opts = {}) => potDialog({ row, focus: opts.focus }, ctx),
+  addPot: owner => potDialog({ owner }, ctx),
+  showShared: () => { state.who = 'j'; setPref('who', 'j'); render(); },
+});
+document.getElementById('dlg').addEventListener('mousedown', e => { if (e.target.id === 'dlg') closeDialog(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && dialogOpen()) closeDialog(); });
+store.on((doc, source) => schedule(source));
+store.onStatus(st => { const d = document.getElementById('syncDot'); if (d) { d.dataset.state = st.state; d.title = 'Sync: ' + st.state; } });
+
+function start() {
+  document.getElementById('app').hidden = false;
+  render();
+  toThisMonth();
+  store.startSync().then(() => render());
+}
+
+if (store.getSession()) start();
+else runOnboarding(start);

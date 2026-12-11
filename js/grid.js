@@ -1,0 +1,340 @@
+// The sheet: one row per pot, the months across, like the spreadsheet. Three tabs: each of you (your own pots,
+// with your Savings, In pots and Leftover each month, and one line for your part of the shared pots) and
+// Shared (the shared pots, a row each, in each person's colour). One year or two side by side; amounts a month,
+// or the same as a fortnight's. A pot whose months gone by reach its Amount turns green and gets a "done"
+// sticker; one on its way gets an encouraging one.
+// Cells are typed into like a spreadsheet: arrows and Enter move, Escape takes the typing back, and a row or
+// block copied from Google Sheets can be pasted in.
+
+import * as M from './model.js';
+import * as store from './store.js';
+import { ownerColor, nameOf, person } from './people.js';
+import { esc, num, parseMoney, monShort, ymLabel, money, toast, near, r2 } from './ui.js';
+import { potSticker, sticker, doneSticker, cheerSticker } from './stickers.js';
+
+let host = null, state = null, on = null;
+let rowsByKey = new Map();
+let restoring = false, justFocused = false;
+
+/** A month's amount as a fortnight's (26 fortnights in 12 months). */
+const perFortnight = v => r2(v * 12 / 26);
+
+/**
+ * The Gantt chart's boxes for one person's row: from the first month with money to the last. Three or more empty
+ * months in a row start a new box. months: { 'YYYY-MM': amount } (every month, not just the ones on screen).
+ */
+const monthIndex = ym => +ym.slice(0, 4) * 12 + +ym.slice(5, 7) - 1;
+function runsOf(months) {
+  const runs = [];
+  for (const ym of Object.keys(months).filter(m => months[m] > 0).sort()) {
+    const last = runs[runs.length - 1];
+    if (last && monthIndex(ym) - monthIndex(last.to) <= 3) last.to = ym;
+    else runs.push({ from: ym, to: ym });
+  }
+  return runs;
+}
+const monYr = ym => `${monShort(ym)} ’${ym.slice(2, 4)}`;
+
+export function mountGrid(el, handlers) {
+  host = el; on = handlers;
+  host.addEventListener('click', onClick);
+  host.addEventListener('focusin', onFocus);
+  host.addEventListener('mouseup', e => { if (justFocused && e.target === document.activeElement) e.preventDefault(); justFocused = false; });
+  host.addEventListener('keydown', onKey);
+  host.addEventListener('change', e => { const inp = e.target.closest('input[data-k]'); if (inp) commit(inp); });
+  host.addEventListener('paste', onPaste);
+}
+
+/** st: { year, who: 'a' | 'b' | 'j', span: 1 | 2, per: 'month' | 'fortnight', next, done, cheer, boxes: 'off' | 'soft' | 'washi' } */
+export function renderGrid(st) {
+  state = st;
+  const boxes = st.boxes === 'soft' || st.boxes === 'washi' ? st.boxes : null;
+  const years = st.span === 2 ? [st.year, st.year + 1] : [st.year];
+  const months = years.flatMap(y => M.monthsOf(y)), first = months[0], last = months[months.length - 1];
+  const sec = st.who, slots = sec === 'j' ? [store.me(), store.partner()] : [sec];
+  const rows = M.rowsForYears(years, { next: st.next && st.span === 1 }).filter(r => r.pot.owner === sec);
+  rowsByKey = new Map(rows.map(r => [r.key, r]));
+
+  // Every row's figures, and whether any has money before or after the months shown (then those columns show).
+  const figs = new Map();
+  let early = false, late = false;
+  for (const r of rows) for (const s of r.slots) {
+    if (!slots.includes(s)) continue;
+    const f = M.rowFigures(r, s, first, last);
+    figs.set(r.key + '|' + s, f);
+    if (!near(f.earlier, 0)) early = true;
+    if (!near(f.later, 0)) late = true;
+  }
+  const by = rows.some(r => M.duesOf(r).length);
+  const g = {
+    years, months, first, last, now: M.nowYM(), fn: st.per === 'fortnight', early, late, by, figs, boxes,
+    colour: new Map(M.allPots().map((p, i) => [p.id, i])),   // each pot's box colour, the same on every tab and year
+    span: 4 + (by ? 1 : 0) + (early ? 1 : 0) + months.length + (late ? 1 : 0),
+  };
+  const yLabel = years.length > 1 ? `${years[0]}–${String(years[1]).slice(2)}` : String(years[0]);
+
+  const cols = `<colgroup><col class="w-name"><col class="w-num"><col class="w-num"><col class="w-diff">${by ? '<col class="w-by">' : ''}${early ? '<col class="w-out">' : ''}${months.map(() => '<col class="w-m">').join('')}${late ? '<col class="w-out">' : ''}</colgroup>`;
+  const head = `<thead><tr>
+    <th class="c-name" scope="col"><span class="yhead">${yLabel}</span>${g.fn ? '<span class="perlabel">per fortnight</span>' : ''}</th>
+    <th class="c-num" scope="col">Amount</th><th class="c-num" scope="col">Total</th>
+    <th class="c-diff" scope="col" title="Total take away Amount, and stickers">±</th>${by ? '<th class="c-by" scope="col" title="When the money is needed">By</th>' : ''}
+    ${early ? `<th class="c-num c-out" scope="col" title="Brought over, and money put in before ${years[0]}">Before<small>${years[0]}</small></th>` : ''}
+    ${months.map(ym => `<th class="c-m${cls(g, ym)}" scope="col" data-ym="${ym}">${ym.endsWith('-01') && years.length > 1 ? `<span class="ytape">${ym.slice(0, 4)}</span>` : ''}<span class="mn">${monShort(ym)}</span></th>`).join('')}
+    ${late ? `<th class="c-num c-out" scope="col" title="Money already planned for these pots after ${years[years.length - 1]}">After<small>${years[years.length - 1]}</small></th>` : ''}
+  </tr></thead>`;
+
+  const people = sec === 'j' ? '' : personRows(sec, g) + `<tr class="gap"><td colspan="${g.span}"></td></tr>`;
+  const pots = rows.map((r, i) => potRows(r, i, slots, sec, g)).join('');
+  const sharedLine = sec === 'j' ? '' : sharedRow(sec, g);
+  const body = `<tbody class="blk" data-sec="${sec}" style="--pc:${esc(ownerColor(sec))}">
+      <tr class="sec-h"><th class="c-name" scope="rowgroup"><span class="tape">${esc(sec === 'j' ? 'Shared pots' : nameOf(sec))}</span>${sticker('svg:sparkles', { cls: 'doodle', key: 'sec' + sec, max: 10 })}</th><td colspan="${g.span - 1}"></td></tr>
+      ${people}${pots}${sharedLine}
+      <tr class="add"><th class="c-name"><button class="addbtn" data-add="${sec}">＋ Add a pot</button></th><td colspan="${g.span - 1}"></td></tr>
+    </tbody>`;
+
+  // Keep the cell you're in, and where the sheet is scrolled to.
+  const act = document.activeElement;
+  const keep = act && host.contains(act) && act.dataset && act.dataset.k
+    ? { k: act.dataset.k, s: act.selectionStart, e: act.selectionEnd, v: act.value, edited: act.value !== (act.dataset.orig ?? '') } : null;
+  const sx = host.scrollLeft, sy = host.scrollTop;
+  host.innerHTML = `<table class="grid${by ? '' : ' noby'}${g.fn ? ' fn' : ''}${years.length > 1 ? ' two' : ''}${boxes ? ` bx bx-${boxes}` : ''}">${cols}${head}${body}</table>`;
+  host.scrollLeft = sx; host.scrollTop = sy;
+  if (keep) {
+    const n = host.querySelector(`input[data-k="${CSS.escape(keep.k)}"]`);
+    if (n) {
+      restoring = true;
+      if (keep.edited) n.value = keep.v;
+      n.focus({ preventScroll: true });
+      try { n.setSelectionRange(keep.s, keep.e); } catch (e) {}
+      restoring = false;
+    }
+  }
+}
+
+/** This month, and the first month of a year when two years show side by side. */
+const cls = (g, ym) => (ym === g.now ? ' now' : '') + (g.years.length > 1 && ym.endsWith('-01') && ym > g.first ? ' ys' : '');
+
+const cellInput = (k, col, v, label, extra = '') => {
+  const shown = v == null || (v === 0 && !k.startsWith('t|')) ? '' : num(v);
+  return `<input data-k="${esc(k)}" data-col="${col}" inputmode="decimal" autocomplete="off" spellcheck="false" aria-label="${esc(label)}"${extra ? ` class="${extra}"` : ''} value="${shown}" data-orig="${shown}">`;
+};
+/** A month's cell: typed into (a month), or read-only (as a fortnight's). pre: a flag on the month money is needed by. */
+function monthCell(g, ym, k, v, label, extra = '', mark = '', pre = '') {
+  if (g.fn) return `<td class="c-m ro fnc${cls(g, ym)}${mark}${extra ? ' ' + extra : ''}">${pre}${v ? `<span class="v">${num(perFortnight(v))}</span>` : ''}</td>`;
+  return `<td class="c-m${cls(g, ym)}${mark}">${pre}${cellInput(k, ym, v, label, extra)}</td>`;
+}
+
+/** A person's Savings (typed in), what's In pots, and what's Leftover each month, with the sums. */
+function personRows(s, g) {
+  const checks = g.months.map(ym => ({ ym, ...M.monthCheck(s, ym) }));
+  const sum = f => checks.reduce((t, c) => t + (f(c) || 0), 0);
+  const who = nameOf(s);
+  const lead = (label, total, extra = '') => `<th class="c-name" scope="row"><span class="plabel">${label}</span></th><td class="c-num"></td><td class="c-num ro ${extra}">${total}</td><td class="c-diff"></td>${g.by ? '<td class="c-by"></td>' : ''}${g.early ? '<td class="c-num c-out"></td>' : ''}`;
+  const tail = g.late ? '<td class="c-num c-out"></td>' : '';
+  const stateOf = c => (c.savings == null ? '' : near(c.left, 0) ? 'ok' : c.left > 0 ? 'under' : 'over');
+  const show = v => (g.fn ? perFortnight(v) : v);
+  const leftText = c => (c.savings == null ? '' : near(c.left, 0) ? (c.savings ? '✓' : '') : num(show(c.left)));
+  const leftTitle = c => (c.savings == null ? '' : near(c.left, 0) ? 'All in pots' : c.left > 0 ? `${money(c.left)} a month not in a pot yet` : `${money(-c.left)} a month more in pots than saved`);
+  const yearLeft = sum(c => c.left);
+  const savingsCells = checks.map(c => (g.fn
+    ? `<td class="c-m ro fnc${cls(g, c.ym)}${c.own ? '' : ' inh'}">${c.savings == null ? '' : num(perFortnight(c.savings))}</td>`
+    : `<td class="c-m${cls(g, c.ym)}">${cellInput(`t|${s}|${c.ym}`, c.ym, c.savings, `${who}’s savings, ${ymLabel(c.ym)}`, c.own ? '' : 'inh')}</td>`)).join('');
+  return `<tr class="pr sv">${lead('Savings', num(sum(c => c.savings)))}${savingsCells}${tail}</tr>
+    <tr class="pr ro-row">${lead('In pots', num(sum(c => c.inPots)))}${checks.map(c =>
+      `<td class="c-m ro${cls(g, c.ym)}">${c.inPots ? num(show(c.inPots)) : ''}</td>`).join('')}${tail}</tr>
+    <tr class="pr ro-row last">${lead('Leftover', near(yearLeft, 0) ? '' : num(yearLeft), near(yearLeft, 0) ? '' : yearLeft > 0 ? 'under' : 'over')}${checks.map(c =>
+      `<td class="c-m ro left ${stateOf(c)}${cls(g, c.ym)}" title="${esc(leftTitle(c))}">${leftText(c)}</td>`).join('')}${tail}</tr>`;
+}
+
+/** On a person's tab: one line with their part of the shared pots each month (it's in their In pots). */
+function sharedRow(s, g) {
+  if (!M.allPots().some(p => p.owner === 'j')) return '';
+  const vals = g.months.map(ym => M.monthCheck(s, ym).shared), total = vals.reduce((t, v) => t + v, 0);
+  return `<tr class="pot sharedline">
+    <th class="c-name" scope="row"><div class="nm"><button class="pname" data-goshared title="See the shared pots">${sticker('svg:heart', { cls: 'tsk', key: 'shared' + s, max: 7 })}<span class="pn">Shared pots</span><span class="tag">${esc(nameOf(s))}’s part</span></button></div></th>
+    <td class="c-num"></td><td class="c-num ro">${total ? num(total) : ''}</td><td class="c-diff"></td>${g.by ? '<td class="c-by"></td>' : ''}${g.early ? '<td class="c-num c-out"></td>' : ''}
+    ${g.months.map((ym, i) => `<td class="c-m ro${cls(g, ym)}">${vals[i] ? num(g.fn ? perFortnight(vals[i]) : vals[i]) : ''}</td>`).join('')}
+    ${g.late ? '<td class="c-num c-out"></td>' : ''}
+  </tr>`;
+}
+
+/** A pot's sticker, name, and its year when that isn't clear from the sheet. */
+function nameButton(r, g) {
+  const label = r.py != null ? M.potYear(r.pot.id, r.py)?.label : null;
+  const showYear = r.py != null && (g.years.length > 1 || r.other || !g.years.includes(r.py));
+  const yr = showYear ? `<span class="yr">${esc(label || r.py)}</span>` : label ? `<span class="yr soft">${esc(label)}</span>` : '';
+  const k = potSticker(r.pot);
+  return `<button class="pname" data-pot="${esc(r.key)}" title="${esc(r.pot.name)}">${k === 'none' ? '' : sticker(k, { cls: 'tsk', key: r.pot.id, max: 7 })}<span class="pn">${esc(r.pot.name)}</span>${yr}</button>`;
+}
+const APART = '<span class="tag" title="Kept apart: not counted in this person’s In pots">apart</span>';
+
+function potRows(r, i, slots, sec, g) {
+  const rowSlots = r.slots.filter(s => slots.includes(s)), shared = sec === 'j';
+  return rowSlots.map((s, j) => {
+    const f = g.figs.get(r.key + '|' + s), due = M.dueStatus(r, s), first = j === 0;
+    const p = M.progress(r, s);
+    // ± and its sticker: done (the months gone by reached the Amount), on its way (the months planned get there), or short.
+    let diff = '', diffCls = '', diffTitle = '';
+    if (f.diff != null && f.target > 0) {
+      if (p.reached) {
+        diffCls = 'stuck';
+        diffTitle = `Done: ${money(p.have)} in of ${money(f.target)}`;
+        diff = state.done === 'off' ? '✓' : sticker(doneSticker(r.key + s, state.done), { cls: 'ssk', key: r.key + s + 'd', max: 10 });
+      } else if (f.diff > -0.5) {
+        diffCls = 'stuck ok';
+        diffTitle = `The months add up to ${money(f.target)}: ${money(p.have)} in so far`;
+        diff = state.cheer ? sticker(cheerSticker(r.key + s, p.share), { cls: 'ssk', key: r.key + s + 'c', max: 10 }) : '✓';
+      } else {
+        diff = num(f.diff); diffCls = 'under';
+        diffTitle = `${money(-f.diff)} more to plan to reach ${money(f.target)}`;
+      }
+    } else if (f.diff != null) { diff = near(f.diff, 0) ? '' : num(f.diff, { sign: true }); diffCls = 'more'; }
+    let byCell = '';
+    if (due) {
+      const dy = M.yearOfYM(due.due.ym), own = r.py ?? g.years[0];
+      const text = monShort(due.due.ym) + (dy !== own ? ` ’${String(dy).slice(2)}` : '');
+      const title = due.ok ? `${money(due.need)} by ${ymLabel(due.due.ym)}: there by then` : `${money(due.need)} by ${ymLabel(due.due.ym)}: short ${money(due.short)}`;
+      byCell = `<button class="due ${due.ok ? 'ok' : 'over'}" data-due="${esc(r.key)}" title="${esc(title)}">${text}</button>`;
+    }
+    const dueYM = due ? due.due.ym : null;
+    // Money outside the months (spent from the pot, or put in by hand in Honey Pots) still counts in the Total.
+    const outside = f.outside.map(o => `${money(Math.abs(o.n))} ${o.n < 0 ? 'spent' : 'put in'} in ${ymLabel(o.ym)}`).join(', ');
+    const whose = shared ? `<span class="pill" style="--wc:${esc(person(s).color)}">${esc(nameOf(s))}</span>` : '';
+    const apart = M.apartFor(r.pot, s) ? APART : '';
+    const label = `${r.pot.name}${shared ? ` (${nameOf(s)})` : ''}`;
+    // The Gantt chart's boxes (when it's on): every month of this row, so a box can run on past the months shown.
+    const runs = g.boxes ? runsOf(M.rowMonths(r, s)) : [];
+    const runIn = runs.find(x => x.from < g.first && x.to >= g.first), runOut = runs.find(x => x.to > g.last && x.from <= g.last);
+    const cells = g.months.map(ym => {
+      const v = M.monthValue(r, s, ym), run = runs.find(x => ym >= x.from && ym <= x.to);
+      let mark = run ? ` b${ym === run.from ? ' bs' : ''}${ym === run.to ? ' be' : ''}${dueYM && ym > dueYM && run.from <= dueYM ? ' late' : ''}` : '';
+      let flag = '';
+      if (ym === dueYM) { mark += ' hasflag'; flag = `<span class="flag ${due.ok ? 'ok' : 'bad'}" aria-hidden="true"></span>`; }
+      return monthCell(g, ym, `c|${r.key}|${s}|${ym}`, v, `${label}, ${ymLabel(ym)}`, v < 0 ? 'neg' : '', mark, flag);
+    }).join('');
+    const before = near(f.earlier, 0) ? '' : `<span class="v">${num(f.earlier)}</span>`, after = near(f.later, 0) ? '' : `<span class="v">${num(f.later)}</span>`;
+    const rowCls = `pot z${i % 2}${shared ? ` pp ${first ? 'p1' : 'p2'}` : ''}${r.other ? ' other' : ''}${p.reached ? ' reached' : ''}`;
+    const c = g.colour.get(r.pot.id) ?? i;
+    return `<tr class="${rowCls}" style="--bc:var(--c${c % 9});--pat:var(--pat${c % 3})${shared ? `;--pp:${esc(person(s).color)}` : ''}">
+      <th class="c-name" scope="row"><div class="nm">${first ? nameButton(r, g) : ''}${apart}${whose}</div></th>
+      <td class="c-num">${cellInput(`a|${r.key}|${s}`, 'amt', f.target, `${label} amount`)}</td>
+      <td class="c-num ro${outside ? ' outside' : ''}"${outside ? ` title="${esc('Counts ' + outside + ' too')}"` : ''}>${f.total ? num(f.total) : ''}</td>
+      <td class="c-diff ${diffCls}" title="${esc(diffTitle)}">${diff}</td>
+      ${g.by ? `<td class="c-by">${byCell}</td>` : ''}
+      ${g.early ? `<td class="c-num c-out ro${runIn ? ' stub-l' : ''}"${runIn ? ` title="Saving since ${esc(ymLabel(runIn.from))}"` : ''}>${runIn ? `<em class="from">${monYr(runIn.from)}</em>` : ''}${before}</td>` : ''}
+      ${cells}
+      ${g.late ? `<td class="c-num c-out ro${runOut ? ' stub-r' : ''}"${runOut ? ` title="Saving until ${esc(ymLabel(runOut.to))}"` : ''}>${after}${runOut ? `<em class="to">${monYr(runOut.to)}</em>` : ''}</td>` : ''}
+    </tr>`;
+  }).join('');
+}
+
+// ── Typing in the sheet ──────────────────────────────────────────────────
+/** Saves what's typed in a cell. true = saved, false = nothing changed, 'bad' = not a number. */
+function commit(inp, { quiet = false } = {}) {
+  const raw = inp.value.trim(), orig = inp.dataset.orig ?? '';
+  const v = parseMoney(raw), before = parseMoney(orig);
+  if (Number.isNaN(v)) { inp.value = orig; if (!quiet) toast('That isn’t an amount'); return 'bad'; }
+  if ((v == null && before == null) || (v != null && before != null && near(v, before))) { inp.value = orig; return false; }
+  const p = inp.dataset.k.split('|');
+  let saved = v;
+  try {
+    if (p[0] === 't') { saved = v ?? 0; M.setSavings(p[1], p[2], saved); }   // an empty month = nothing saved that month
+    else {
+      const key = p[1] + '|' + p[2], row = rowsByKey.get(key) || M.rowFromKey(key);
+      if (!row) return false;
+      if (p[0] === 'a') M.setTarget(row, p[3], v);
+      else M.setMonth(row, p[3], p[4], v);
+    }
+  } catch (err) {
+    console.error(err);
+    inp.value = orig;
+    if (!quiet) toast(err.message || 'Couldn’t save that');
+    return false;
+  }
+  const shown = saved == null ? '' : num(saved);
+  inp.value = shown; inp.dataset.orig = shown;
+  return true;
+}
+
+function onClick(e) {
+  const p = e.target.closest('[data-pot]');
+  if (p) { const r = rowsByKey.get(p.dataset.pot); if (r) on.openPot(r); return; }
+  const d = e.target.closest('[data-due]');
+  if (d) { const r = rowsByKey.get(d.dataset.due); if (r) on.openPot(r, { focus: 'due' }); return; }
+  const a = e.target.closest('[data-add]');
+  if (a) { on.addPot(a.dataset.add); return; }
+  if (e.target.closest('[data-goshared]')) { on.showShared(); return; }
+  if (e.target.closest('td.fnc')) toast('Amounts per fortnight are to look at. Switch to Monthly to change them.');
+}
+
+function onFocus(e) {
+  const inp = e.target.closest('input[data-k]');
+  if (!inp || restoring) return;
+  justFocused = true;
+  inp.select();
+}
+
+const rowsWithInputs = () => [...host.querySelectorAll('tbody tr')].filter(t => t.querySelector('input[data-k]'));
+function vertical(inp, dir) {
+  const trs = [...host.querySelectorAll('tbody tr')];
+  for (let i = trs.indexOf(inp.closest('tr')) + dir; i >= 0 && i < trs.length; i += dir) {
+    const t = trs[i].querySelector(`input[data-col="${inp.dataset.col}"]`);
+    if (t) return t;
+  }
+  return null;
+}
+function horizontal(inp, dir) {
+  const ins = [...inp.closest('tr').querySelectorAll('input[data-k]')];
+  return ins[ins.indexOf(inp) + dir] || null;
+}
+
+function onKey(e) {
+  const inp = e.target.closest('input[data-k]');
+  if (!inp) return;
+  const len = inp.value.length, all = inp.selectionStart === 0 && inp.selectionEnd === len;
+  let to = null;
+  switch (e.key) {
+    case 'Enter':
+      e.preventDefault();
+      to = vertical(inp, e.shiftKey ? -1 : 1);
+      if (!to) { commit(inp); inp.select(); return; }
+      break;
+    case 'ArrowDown': to = vertical(inp, 1); break;
+    case 'ArrowUp': to = vertical(inp, -1); break;
+    case 'ArrowLeft': if (!all && inp.selectionEnd !== 0) return; to = horizontal(inp, -1); break;
+    case 'ArrowRight': if (!all && inp.selectionStart !== len) return; to = horizontal(inp, 1); break;
+    case 'Escape':
+      e.preventDefault(); e.stopPropagation();
+      inp.value = inp.dataset.orig ?? ''; inp.select();
+      return;
+    default: return;
+  }
+  if (to) { e.preventDefault(); to.focus(); }
+}
+
+/** A row or block copied from a spreadsheet fills the cells from here: across, then down. */
+function onPaste(e) {
+  const inp = e.target.closest('input[data-k]');
+  if (!inp) return;
+  const text = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+  const lines = text.replace(/\r/g, '').split('\n');
+  while (lines.length && lines[lines.length - 1] === '') lines.pop();
+  if (lines.length <= 1 && !(lines[0] || '').includes('\t')) return;   // one value: an ordinary paste
+  e.preventDefault();
+  const years = state.span === 2 ? [state.year, state.year + 1] : [state.year];
+  const order = ['amt', ...years.flatMap(y => M.monthsOf(y))], start = order.indexOf(inp.dataset.col);
+  const trs = rowsWithInputs();
+  let i = trs.indexOf(inp.closest('tr')), n = 0, bad = 0;
+  for (const line of lines) {
+    const tr = trs[i++];
+    if (!tr) break;
+    line.split('\t').forEach((cell, j) => {
+      const col = order[start + j], t = col && tr.querySelector(`input[data-col="${col}"]`);
+      if (!t) return;
+      t.value = cell.trim();
+      const res = commit(t, { quiet: true });
+      if (res === 'bad') bad++; else if (res) n++;
+    });
+  }
+  toast(bad ? `Pasted ${n} cell${n === 1 ? '' : 's'} (${bad} ${bad === 1 ? 'wasn’t an amount' : 'weren’t amounts'})` : n ? `Pasted ${n} cell${n === 1 ? '' : 's'}` : 'Nothing changed');
+}
