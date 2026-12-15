@@ -17,8 +17,9 @@ const SECTIONS = [
   ] },
   { id: 'sheet', stk: 'svg:calendar', title: 'Reading the sheet', items: [
     '<b>In pots</b> is what your pots take each month; <b>Leftover</b> is what’s still free (orange when the pots take more than you save).',
-    'For each pot: <b>Amount</b> is what it needs, <b>Total</b> is what it has, and <b>±</b> is how far off it is. A sticker means its months add up.',
-    'A pot turns <b>green</b>, with a highlighter swipe on its name, once the months gone by reach its Amount.',
+    'For each pot: <b>Amount</b> is what it needs, <b>Total</b> is what it has, and <b>±</b> is how far off it is. A sticker means it’s done.',
+    'A pot turns <b>green</b>, with a highlighter swipe on its name, once its Total reaches its Amount.',
+    'Scrolling, the heading, the Savings / In pots / Leftover rows and the columns on the left stay put.',
     'The see-through boxes show the months each pot is saved in. <b>Before</b> and <b>After</b> are its money in other years.',
     'This month is circled in pen. It goes green with a ✓ when every pot this month is ticked paid in Honey Pots.',
     'A little flag marks the month a pot’s money is needed by: green if it’ll be there, red if it’s short.',

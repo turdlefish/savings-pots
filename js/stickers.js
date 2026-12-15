@@ -578,7 +578,7 @@ export function potSticker(pot) {
 }
 
 // ── Diary stickers on a pot's row ──
-// Done (the months gone by reached its Amount): one style, or a mix that differs from pot to pot.
+// Done (its Total reaches its Amount): one style, or a mix that differs from pot to pot.
 export const DONE_STYLES = [
   ['mix', 'Mix'], ['word:mint:done!', 'Done!'], ['svg:check', 'Tick'], ['svg:star', 'Star'], ['svg:trophy', 'Trophy'], ['word:butter:yay!', 'Yay!'],
 ];
@@ -587,7 +587,7 @@ const hash = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>>
 export function doneSticker(key, style) {
   return !style || style === 'mix' ? DONE_MIX[hash(key) % DONE_MIX.length] : style;
 }
-/** On the way (the months planned reach the Amount, the months gone by not yet): by how far it's got. */
+/** Encouraging stickers on: a done pot whose months are still to come, by how far the money in has got. */
 export function cheerSticker(key, share) {
   const pick = list => list[hash(key) % list.length];
   if (share >= 0.8) return pick(['word:peach:nearly there!', 'word:coral:so close!']);

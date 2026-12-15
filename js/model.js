@@ -210,7 +210,7 @@ function moneyBy(row, s, ym) {
 }
 /**
  * How far one of you has got with a row by a month (this month unless said): the months up to it and money
- * brought over. { target, have, share (0…), reached } — reached turns the row green.
+ * brought over. { target, have, share (0…), reached } — reached: the money's in by then (a row turns green once its Total reaches the Amount).
  */
 export function progress(row, s, ym = nowYM()) {
   const target = targetOf(row, s), have = moneyBy(row, s, ym);

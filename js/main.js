@@ -29,7 +29,7 @@ const state = {
   per: pref('per', 'month') === 'fortnight' ? 'fortnight' : 'month',
   next: !!pref('next', false),
   done: pref('doneSticker', 'mix'),             // 'mix', a sticker key, or 'off'
-  cheer: pref('cheer', true) !== false,
+  cheer: pref('cheerTill', false) === true,      // encouraging stickers on done pots, till their months come in
   boxes: ['off', 'soft', 'washi'].includes(pref('boxes', 'washi')) ? pref('boxes', 'washi') : 'washi',   // the Gantt chart
   fold: !!pref('fold', false),                  // the names column folded to just the stickers (phones)
   potYears: ['first', 'second'].includes(pref('potYears', 'both')) ? pref('potYears', 'both') : 'both',   // 2 years: whose year's pots

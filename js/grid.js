@@ -43,10 +43,13 @@ export function mountGrid(el, handlers) {
   host.addEventListener('keydown', onKey);
   host.addEventListener('change', e => { const inp = e.target.closest('input[data-k]'); if (inp) commit(inp); });
   host.addEventListener('paste', onPaste);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+  let rz = 0;
+  addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(measure); });
 }
 
 /**
- * st: { year, who: 'a' | 'b' | 'j', span: 1 | 2, per: 'month' | 'fortnight', next, done, cheer, boxes: 'off' | 'soft' | 'washi',
+ * st: { year, who: 'a' | 'b' | 'j', span: 1 | 2, per: 'month' | 'fortnight', next, done, cheer (till the money's in), boxes: 'off' | 'soft' | 'washi',
  *       fold (the names column shows just the stickers), paid: { planned, done, paid, known } (Honey Pots, this month),
  *       potYears: 'both' | 'first' | 'second' (with 2 years: both years' pots, or just one year's) }
  */
@@ -90,7 +93,7 @@ export function renderGrid(st) {
     ${late ? `<th class="c-num c-out" scope="col" title="Money already planned for these pots after ${years[years.length - 1]}">After<small>${years[years.length - 1]}</small></th>` : ''}
   </tr></thead>`;
 
-  const gap = `<tr class="gap"><td colspan="${g.span}"></td></tr>`;
+  const gap = `<tr class="gap fz"><td colspan="${g.span}"></td></tr>`;
   const people = sec === 'j' ? slots.map(x => personRows(x, g, { shared: true }) + gap).join('') : personRows(sec, g) + gap;
   const pots = rows.map((r, i) => potRows(r, i, slots, sec, g)).join('');
   const sharedLine = sec === 'j' ? '' : sharedRow(sec, g);
@@ -107,7 +110,7 @@ export function renderGrid(st) {
     ? { k: act.dataset.k, s: act.selectionStart, e: act.selectionEnd, v: act.value, edited: act.value !== (act.dataset.orig ?? '') } : null;
   const sx = host.scrollLeft, sy = host.scrollTop;
   host.innerHTML = `<table class="grid${by ? '' : ' noby'}${g.fn ? ' fn' : ''}${years.length > 1 ? ' two' : ''}${boxes ? ` bx bx-${boxes}` : ''}">${cols}${head}${body}</table>`;
-  frozenAt(host.querySelector('table.grid'), by);
+  measure();
   host.scrollLeft = sx; host.scrollTop = sy;
   if (keep) {
     const n = host.querySelector(`input[data-k="${CSS.escape(keep.k)}"]`);
@@ -121,16 +124,38 @@ export function renderGrid(st) {
   }
 }
 
+/** The parts that stay put while you scroll, measured: after each render, once the fonts are in, and when the window changes size. */
+function measure() {
+  const t = host && host.querySelector('table.grid');
+  if (!t) return;
+  frozenAt(t);
+  frozenRows(t);
+}
 /**
  * Where Amount, Total, ± (and By) stay put when the months scroll across: right after the names, as wide as they
  * really are (the names column grows to fit the longest name, so it can be wider than it's set to be).
  */
-function frozenAt(t, by) {
-  if (!t) return;
+function frozenAt(t) {
+  const by = !!t.querySelector('col.w-by');
   const w = [...t.querySelectorAll('col')].slice(0, by ? 5 : 4).map(c => parseFloat(getComputedStyle(c).width) || 0);
   let x = w[0];
   [['--f-amt', 1], ['--f-tot', 2], ['--f-diff', 3], ['--f-by', 4]].forEach(([k, i]) => { if (i < w.length) { t.style.setProperty(k, x + 'px'); x += w[i]; } });
   host.style.setProperty('--frozen-w', x + 'px');
+}
+/**
+ * Scrolling down, each person's Savings, In pots and Leftover, and the dotted line under them, stay put under the
+ * heading: each row sticks where it starts, counted from the first of them. Not when they'd take up most of the sheet
+ * (a short window, or a phone on its side): then they scroll with the rest.
+ */
+function frozenRows(t) {
+  const rows = [...t.querySelectorAll('tbody tr.fz')];
+  if (!rows.length) return;
+  const head = t.tHead ? t.tHead.getBoundingClientRect().height : 0;
+  const top0 = rows[0].getBoundingClientRect().top, block = rows[rows.length - 1].getBoundingClientRect().bottom - top0;
+  const on = head + block <= host.clientHeight * 0.6;
+  for (const r of rows) r.style.setProperty('--ft', (head + r.getBoundingClientRect().top - top0) + 'px');
+  t.classList.toggle('fzon', on);
+  host.style.setProperty('--frozen-h', (on ? head + block : head) + 'px');
 }
 
 /** This month, and the first month of a year when two years show side by side. */
@@ -180,10 +205,10 @@ function personRows(s, g, { shared = false } = {}) {
   const savingsCells = checks.map(c => (g.fn
     ? `<td class="c-m ro fnc${cls(g, c.ym)}${c.own ? '' : ' inh'}">${c.savings == null ? '' : num(perFortnight(c.savings))}</td>`
     : `<td class="c-m${cls(g, c.ym)}">${cellInput(`t|${s}|${c.ym}`, c.ym, c.savings, `${namesOf(s)} savings, ${ymLabel(c.ym)}`, c.own ? '' : 'inh')}</td>`)).join('');
-  return `<tr class="pr sv"${pc}>${lead('Savings', num(sum(c => c.savings)))}${savingsCells}${tail}</tr>
-    <tr class="pr ro-row"${pc}>${lead('In pots', num(sum(c => c.inPots)))}${checks.map(c =>
+  return `<tr class="pr sv fz"${pc}>${lead('Savings', num(sum(c => c.savings)))}${savingsCells}${tail}</tr>
+    <tr class="pr ro-row fz"${pc}>${lead('In pots', num(sum(c => c.inPots)))}${checks.map(c =>
       `<td class="c-m ro${cls(g, c.ym)}">${c.inPots ? num(show(c.inPots)) : ''}</td>`).join('')}${tail}</tr>
-    <tr class="pr ro-row last"${pc}>${lead('Leftover', near(yearLeft, 0) ? '' : num(yearLeft), near(yearLeft, 0) ? '' : yearLeft > 0 ? 'under' : 'over')}${checks.map(c =>
+    <tr class="pr ro-row last fz"${pc}>${lead('Leftover', near(yearLeft, 0) ? '' : num(yearLeft), near(yearLeft, 0) ? '' : yearLeft > 0 ? 'under' : 'over')}${checks.map(c =>
       `<td class="c-m ro left ${stateOf(c)}${cls(g, c.ym)}" title="${esc(leftTitle(c))}">${leftText(c)}</td>`).join('')}${tail}</tr>`;
 }
 
@@ -217,17 +242,16 @@ function potRows(r, i, slots, sec, g) {
   return rowSlots.map((s, j) => {
     const f = g.figs.get(r.key + '|' + s), due = M.dueStatus(r, s), first = j === 0;
     const p = M.progress(r, s);
-    // ± and its sticker: done (the months gone by reached the Amount), on its way (the months planned get there), or short.
+    // Done once the Total reaches the Amount, like the spreadsheet: the row goes green and ± gets the done sticker.
+    // With encouraging stickers on, a done pot whose months are still to come gets one of those until the money's in.
+    const full = f.target > 0 && f.diff != null && f.diff > -0.5;
     let diff = '', diffCls = '', diffTitle = '';
     if (f.diff != null && f.target > 0) {
-      if (p.reached) {
-        diffCls = 'stuck';
-        diffTitle = `Done: ${money(p.have)} in of ${money(f.target)}`;
-        diff = state.done === 'off' ? '✓' : sticker(doneSticker(r.key + s, state.done), { cls: 'ssk', key: r.key + s + 'd', max: 10 });
-      } else if (f.diff > -0.5) {
+      if (full) {
         diffCls = 'stuck ok';
-        diffTitle = `The months add up to ${money(f.target)}: ${money(p.have)} in so far`;
-        diff = state.cheer ? sticker(cheerSticker(r.key + s, p.share), { cls: 'ssk', key: r.key + s + 'c', max: 10 }) : '✓';
+        diffTitle = p.reached ? `Done: ${money(p.have)} in of ${money(f.target)}` : `Done: the months add up to ${money(f.target)} (${money(p.have)} in so far)`;
+        diff = state.cheer && !p.reached ? sticker(cheerSticker(r.key + s, p.share), { cls: 'ssk', key: r.key + s + 'c', max: 10 })
+          : state.done === 'off' ? '✓' : sticker(doneSticker(r.key + s, state.done), { cls: 'ssk', key: r.key + s + 'd', max: 10 });
       } else {
         diff = num(f.diff); diffCls = 'under';
         diffTitle = `${money(-f.diff)} more to plan to reach ${money(f.target)}`;
@@ -259,7 +283,7 @@ function potRows(r, i, slots, sec, g) {
       return monthCell(g, ym, `c|${r.key}|${s}|${ym}`, v, `${label}, ${ymLabel(ym)}`, v < 0 ? 'neg' : '', mark, flag);
     }).join('');
     const before = near(f.earlier, 0) ? '' : `<span class="v">${num(f.earlier)}</span>`, after = near(f.later, 0) ? '' : `<span class="v">${num(f.later)}</span>`;
-    const rowCls = `pot z${i % 2}${shared ? ` pp ${first ? 'p1' : 'p2'}` : ''}${r.other ? ' other' : ''}${p.reached ? ' reached' : ''}`;
+    const rowCls = `pot z${i % 2}${shared ? ` pp ${first ? 'p1' : 'p2'}` : ''}${r.other ? ' other' : ''}${full ? ' reached' : ''}`;
     const c = g.colour.get(r.pot.id) ?? i;
     // On Shared each row's boxes are in that person's colour, so whose row it is shows across the months too.
     const bc = shared ? esc(person(s).color) : `var(--c${c % 9})`;

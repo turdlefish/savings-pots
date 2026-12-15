@@ -266,14 +266,14 @@ export async function settingsDialog(ctx) {
     <div class="field"><span>Sticker when a pot is done</span>
       <div class="donepick">${[...DONE_STYLES, ['off', 'Just a tick']].map(([k, l]) => `<button type="button" data-donestk="${esc(k)}" aria-pressed="${pref('doneSticker', 'mix') === k}">${k === 'off' ? '<span class="justtick">✓</span>'
         : k === 'mix' ? `<span class="mixprev">${sticker('svg:check', { cls: 'ssk', key: 'm1', max: 8 })}${sticker('word:butter:yay!', { cls: 'ssk', key: 'm2', max: 8 })}</span>` : sticker(k, { cls: 'ssk', key: k, max: 6 })}<small>${esc(l)}</small></button>`).join('')}</div></div>
-    <label class="check"><input type="checkbox" id="sd-cheer" ${pref('cheer', true) !== false ? 'checked' : ''}> Encouraging stickers <small class="hint">on pots whose months add up, until they’re done</small></label>
+    <label class="check"><input type="checkbox" id="sd-cheer" ${pref('cheerTill', false) === true ? 'checked' : ''}> Encouraging stickers until the money’s in <small class="hint">on done pots whose months are still to come</small></label>
     <div class="morebtns">
       ${seed && !store.isExample() ? '<button type="button" class="btn ghost" data-import>📥 Bring in the spreadsheet</button>' : ''}
       ${store.isExample() ? '' : `<button type="button" class="btn ghost warn" data-delyear>Delete ${ctx.year}…</button>`}
       <button type="button" class="btn ghost" data-signout>${store.isExample() ? 'Leave the examples' : 'Sign out of this browser…'}</button>
     </div>
     <div class="btns"><small class="hint">Version ${esc(VERSION)}</small><span class="grow"></span><button class="btn primary" data-done>Done</button></div>`);
-  el.querySelector('#sd-cheer').addEventListener('change', e => { setPref('cheer', e.target.checked); ctx.setLook({ cheer: e.target.checked }); });
+  el.querySelector('#sd-cheer').addEventListener('change', e => { setPref('cheerTill', e.target.checked); ctx.setLook({ cheer: e.target.checked }); });
   el.addEventListener('click', async e => {
     const c = e.target.closest('[data-color]');
     if (c) { el.querySelectorAll('[data-color]').forEach(x => x.setAttribute('aria-pressed', String(x === c))); saveProfile({ color: c.dataset.color }); return; }
