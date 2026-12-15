@@ -20,7 +20,7 @@ let mockFlag = false;
 try { mockFlag = localStorage.getItem('sheet:mock') === '1'; } catch (e) {}
 
 export const APP = 'Savings Pots';
-export const VERSION = '1.3';
+export const VERSION = '1.4';
 // The row prefix in the shared table (and in this browser's storage).
 export const NS = 'sheet';
 

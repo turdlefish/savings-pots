@@ -71,7 +71,7 @@ export function renderGrid(st) {
   const by = rows.some(r => M.duesOf(r).length);
   const g = {
     years, months, first, last, now: M.nowYM(), fn: st.per === 'fortnight', early, late, by, figs, boxes, paid: st.paid || null,
-    colour: new Map(M.allPots().map((p, i) => [p.id, i])),   // each pot's box colour, the same on every tab and year
+    colour: M.potColours(),   // each pot's box colour, the same on every tab and year
     span: 4 + (by ? 1 : 0) + (early ? 1 : 0) + months.length + (late ? 1 : 0),
   };
   const yLabel = years.length > 1 ? `${years[0]}–${String(years[1]).slice(2)}` : String(years[0]);

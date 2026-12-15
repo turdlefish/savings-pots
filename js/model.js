@@ -319,6 +319,55 @@ export function addPot({ name, owner, type, year, target, due, separate, sticker
   return type === 'year' ? `${id}|${year}` : `${id}|g`;
 }
 
+/**
+ * Each pot's box colour (0–8, the same on every tab and year): a duplicate keeps the one picked for it (pot.colour),
+ * every other pot goes by its place among the pots without one, so a duplicate never shifts anyone else's colour.
+ */
+export function potColours() {
+  return memo('colours', () => {
+    const m = new Map();
+    let i = 0;
+    for (const p of allPots()) m.set(p.id, Number.isInteger(p.colour) ? p.colour : i++);
+    return m;
+  });
+}
+
+/**
+ * A copy of a row as a new pot, just after it in the list: "<name> copy", the same people, sticker (given) and kept
+ * apart, its Amount(s), dates and every month's amount as the sheet shows it, in a box colour of its own. Not copied:
+ * money brought over or there at the start, money taken out or put in by hand, Honey Pots' ticks, and the pot's
+ * other years (a yearly pot's row is one year). Returns { key, name, undo }.
+ */
+export function duplicateRow(row, { sticker } = {}) {
+  const pot = getPot(row.pot.id), year = pot.type === 'year' ? row.py : null;
+  let name = `${pot.name} copy`;
+  for (let n = 2; findPot(pot.owner, pot.type, name); n++) name = `${pot.name} copy ${n}`;
+  const id = newPotId(pot.owner, name);
+  const list = allPots(), at = list.findIndex(p => p.id === pot.id), after = list[at + 1];
+  const o = +pot.order || 0, order = after && (+after.order || 0) > o ? (o + (+after.order || 0)) / 2 : o + 1;
+  const colour = ((potColours().get(pot.id) ?? 0) + 4) % 9;
+  const copyDue = due => (due?.length ? { due: due.map(d => ({ ...d, id: uid() })) } : {});
+
+  const undo = { pots: { [id]: null } }, byDoc = {};
+  const put = (doc, k, v) => { (byDoc[doc] || (byDoc[doc] = {}))[k] = v; (undo[doc] || (undo[doc] = {}))[k] = null; };
+  const next = { id, name, owner: pot.owner, type: pot.type, order, colour, ...(pot.separate ? { separate: pot.separate } : {}), ...(sticker || pot.sticker ? { sticker: sticker || pot.sticker } : {}) };
+  if (pot.type === 'goal') Object.assign(next, { goal: { ...(pot.goal || {}) }, ...(pot.since != null ? { since: pot.since } : {}), ...copyDue(pot.due) });
+  savePot(next);
+  if (year != null) {
+    const py = potYear(pot.id, year) || {};
+    put(Y(year), 'py:' + id, { target: { ...(py.target || {}) }, ...(py.label ? { label: py.label } : {}), ...copyDue(py.due) });
+  }
+  for (const y of year != null ? [year] : dataYears()) {
+    for (const [k, c] of Object.entries(vals(Y(y)))) {
+      if (!k.startsWith(`c:${pot.id}:`)) continue;
+      const v = cellValue(c), [, , s, ym] = k.split(':');
+      if (v > 0) put(Y(y), `c:${id}:${s}:${ym}`, { plan: v });
+    }
+  }
+  for (const [doc, f] of Object.entries(byDoc)) store.setFields(doc, f);
+  return { key: year != null ? `${id}|${year}` : `${id}|g`, name, undo };
+}
+
 /** Copies yearly pots from one year into another: names, Amounts and dates (a year on), never the months. */
 export function copyYear(from, to, ids) {
   const fields = {};

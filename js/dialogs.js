@@ -51,9 +51,9 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
     return k === 'none' ? '<span class="muted small">No sticker</span>' : sticker(k, { cls: 'tsk big', key: pot?.id || 'new', max: 6 });
   };
 
-  const el = openDialog(`<h3>${esc(title)}</h3>
+  const el = openDialog(`<h3 class="dh">${esc(title)}${isNew ? '' : '<button type="button" class="linkbtn dupbtn" data-dup title="A copy of this pot just below it, with its Amount and months">⧉ Duplicate</button>'}</h3>
     <form id="pf" autocomplete="off">
-      <label class="field"><span>Name</span><input id="pf-name" value="${esc(pot?.name || '')}" placeholder="e.g. Car insurance" ${focus ? '' : 'autofocus'}></label>
+      <label class="field"><span>Name</span><input id="pf-name" value="${esc(pot?.name || '')}" placeholder="e.g. Car insurance" ${!focus || focus === 'name' ? 'autofocus' : ''}></label>
       <div class="field"><span>Sticker</span>
         <div class="stkrow"><button type="button" class="stkcur" data-stkopen aria-label="Change the sticker" id="pf-stk">${preview(pot?.name || '')}</button>
           <button type="button" class="linkbtn" data-stkopen>Change</button></div>
@@ -121,6 +121,14 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
       return;
     }
     if (e.target.closest('[data-cancel]')) return closeDialog();
+    if (e.target.closest('[data-dup]')) {   // the copy goes just below, then opens so it can be renamed straight away
+      const made = M.duplicateRow(row, { sticker: pot.sticker || potSticker(pot) });
+      closeDialog();
+      toast(`Duplicated ${pot.name}`, { label: 'Undo', run: () => M.restore(made.undo) });
+      const copy = M.rowFromKey(made.key);
+      if (copy) setTimeout(() => potDialog({ row: copy, focus: 'name' }, ctx), 0);
+      return;
+    }
     if (e.target.closest('[data-remove]')) {
       const undo = M.removePotYear(row);
       closeDialog();
