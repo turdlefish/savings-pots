@@ -37,8 +37,9 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
   const ownYear = row ? (row.py ?? y) : y;
   const tabs = M.yearTabs(), dupYears = [...tabs, Math.max(...tabs) + 1];
   const dupHint = !row ? '' : row.py != null
-    ? `${ownYear}: a copy just below. Another year: ${pot.name} in that year, with its months moved along (a copy if it’s there already).`
+    ? `${ownYear}: a copy just below. Another year: ${pot.name} in that year (a copy if it’s there already). Its months move along with it.`
     : `${ownYear}: a copy just below. Another year: a copy that starts that many years later.`;
+  let dupMonths = pref('dupMonths', true) !== false;   // with its months, or just the name and Amount (remembered here)
 
   const amountsHtml = () => (who === 'j' ? [store.me(), store.partner()] : [who]).map(s =>
     `<label class="amt"><span>${who === 'j' ? esc(nameOf(s)) : 'Amount'}</span><input data-amt="${s}" inputmode="decimal" autocomplete="off" placeholder="0" value="${target[s] != null ? num(target[s]) : ''}"></label>`).join('');
@@ -59,7 +60,9 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
 
   const el = openDialog(`<h3 class="dh">${esc(title)}${isNew ? '' : '<button type="button" class="linkbtn dupbtn" data-dup aria-expanded="false" title="A copy just below, or this pot in another year, with its Amount and months">⧉ Duplicate</button>'}</h3>
     ${isNew ? '' : `<div class="dupto" id="pf-dupto" hidden>
-      <span class="dupl">Duplicate to</span>
+      <span class="dupl">Duplicate</span>
+      ${seg('dupwhat', [['months', 'With its months'], ['empty', 'Name & Amount only']], dupMonths ? 'months' : 'empty')}
+      <span class="dupl">to</span>
       <div class="dupyears">${dupYears.map(yy => `<button type="button" class="chip" data-dupyear="${yy}" aria-pressed="${yy === ownYear}">${yy}${row.py != null && yy !== ownYear && M.potYear(pot.id, yy) ? ' · copy' : ''}</button>`).join('')}</div>
       <small class="hint">${esc(dupHint)}</small></div>`}
     <form id="pf" autocomplete="off">
@@ -128,6 +131,7 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
         el.querySelector('#pf-amtlabel').textContent = who === 'j' ? 'Amount each' : 'Amount';
       }
       if (name === 'kind') { kind = b.dataset.v; hint(); }
+      if (name === 'dupwhat') { dupMonths = b.dataset.v === 'months'; setPref('dupMonths', dupMonths); }
       return;
     }
     if (e.target.closest('[data-cancel]')) return closeDialog();
@@ -140,10 +144,11 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
     const dy = e.target.closest('[data-dupyear]');
     if (dy) {
       const to = +dy.dataset.dupyear;
-      const made = M.duplicateRow(row, { sticker: pot.sticker || potSticker(pot), to, from: ownYear });
+      const made = M.duplicateRow(row, { sticker: pot.sticker || potSticker(pot), to, from: ownYear, months: dupMonths });
       closeDialog();
-      const said = !made.copy ? `${pot.name} ${to} added, with its months`
-        : to === ownYear ? `Duplicated ${pot.name}` : `Duplicated ${pot.name} into ${to}`;
+      const what = dupMonths ? '' : ' (name and Amount only)';
+      const said = !made.copy ? `${pot.name} ${to} added${dupMonths ? ', with its months' : what}`
+        : to === ownYear ? `Duplicated ${pot.name}${what}` : `Duplicated ${pot.name} into ${to}${what}`;
       toast(said, { label: 'Undo', run: () => M.restore(made.undo) });
       if (to !== ownYear && to !== ctx.year) ctx.setYear(to);   // go and see it there
       // A new pot opens so it can be renamed straight away (the same pot in another year needs no new name).

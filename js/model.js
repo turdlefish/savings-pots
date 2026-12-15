@@ -349,11 +349,11 @@ export function shiftLabel(label, years) {
  *    its months), so "Health 2026" makes "Health 2027".
  *  - Otherwise (the same year, a year it already has, or an ongoing pot): a new pot "<name> copy" just after it in
  *    the list, in a box colour of its own (so nobody else's colour moves). An ongoing pot's copy starts that much later.
- * Copied: the people, sticker (given) and kept apart, the Amount(s), dates and every month's amount as the sheet
- * shows it. Not copied: money brought over or there at the start, money taken out or put in by hand, Honey Pots'
+ * Copied: the people, sticker (given) and kept apart, the Amount(s), dates and (months: true, as it starts) every
+ * month's amount as the sheet shows it; months: false leaves the months empty, just the name and Amount. Not copied: money brought over or there at the start, money taken out or put in by hand, Honey Pots'
  * ticks, and a yearly pot's other years. Returns { key, name, year, copy (a new pot?), undo }.
  */
-export function duplicateRow(row, { sticker, to, from } = {}) {
+export function duplicateRow(row, { sticker, to, from, months = true } = {}) {
   const pot = getPot(row.pot.id), yearly = pot.type === 'year';
   from = yearly ? row.py : (from ?? nowYear());
   to = to ?? from;
@@ -362,6 +362,7 @@ export function duplicateRow(row, { sticker, to, from } = {}) {
   const moveDue = due => (due?.length ? { due: due.map(d => ({ ...d, id: uid(), ym: shiftYM(d.ym, shift) })) } : {});
   // Every month's amount as the sheet shows it, moved on by the years between; dest(ym): the year document it goes in.
   const copyMonths = (id, years, dest) => {
+    if (!months) return;
     for (const y of years) for (const [k, c] of Object.entries(vals(Y(y)))) {
       if (!k.startsWith(`c:${pot.id}:`)) continue;
       const v = cellValue(c), [, , s, ym] = k.split(':'), m = shiftYM(ym, shift);
@@ -387,7 +388,9 @@ export function duplicateRow(row, { sticker, to, from } = {}) {
   const colour = ((potColours().get(pot.id) ?? 0) + 4) % 9;
   undo.pots = { [id]: null };
   const next = { id, name, owner: pot.owner, type: pot.type, order, colour, ...(pot.separate ? { separate: pot.separate } : {}), ...(sticker || pot.sticker ? { sticker: sticker || pot.sticker } : {}) };
-  if (!yearly) Object.assign(next, { goal: { ...(pot.goal || {}) }, ...(pot.since != null ? { since: pot.since + shift } : {}), ...moveDue(pot.due) });
+  // An ongoing copy without its months shows from the year it was made for (its months would say when, otherwise).
+  const since = pot.since != null ? pot.since + shift : months ? null : to;
+  if (!yearly) Object.assign(next, { goal: { ...(pot.goal || {}) }, ...(since != null ? { since } : {}), ...moveDue(pot.due) });
   savePot(next);
   if (yearly) { put(Y(to), 'py:' + id, yearOf(py)); copyMonths(id, [from], () => to); }
   else copyMonths(id, dataYears(), m => yearOfYM(m));
