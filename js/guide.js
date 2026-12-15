@@ -37,12 +37,13 @@ const SECTIONS = [
   ] },
   { id: 'years', stk: 'svg:star', title: 'Years and views', items: [
     'The years are along the top. <b>＋</b> starts the next one and copies the pots you tick.',
-    '<b>2 years</b> shows two side by side; <b>＋ next year’s pots</b> brings them in so you can save early.',
+    '<b>2 years</b> shows two side by side; the buttons over the names show both years’ pots, or just one year’s. <b>＋ next year’s pots</b> brings them in so you can save early.',
     '<b>Fortnightly</b> shows every month’s amount as a fortnight’s, just to look at.',
     'On a phone, <b>‹</b> at the top of the names folds them to just the stickers.',
   ] },
   { id: 'look', stk: 'svg:palette', title: 'Make it yours', items: [
-    'The circles at the top right: your name and colour, six palettes, grid, dots or plain paper, day or night, and the boxes as soft boxes or washi tape.',
+    'The circles at the top right: your name and colour, six palettes, grid, dots or plain paper, day or night, the boxes as soft boxes or washi tape, the sticker a pot gets when it’s done (or just a tick), and encouraging stickers.',
+    'A pot’s own sticker: tap its name, then <b>Change</b> by the sticker.',
     'The sun or moon at the top switches between day and night.',
   ] },
   { id: 'two', stk: 'svg:heart', title: 'The two of you', items: [

@@ -623,4 +623,4 @@ export function stickerInner(k) {
 }
 /** A sticker as it sits on the page: a white die-cut edge, a soft shadow and a little tilt. */
 export const sticker = (k, { cls = '', key = k, max = 8, title = '' } = {}) =>
-  `<span class="stk ${cls} k-${stickerKind(k)}" style="--r:${tilt(key, max)}deg"${title ? ` title="${esc(title)}"` : ''}>${stickerInner(k)}</span>`;
+  `<span class="stk ${cls} k-${stickerKind(k)}" style="--r:${tilt(key, max) / 2}deg"${title ? ` title="${esc(title)}"` : ''}>${stickerInner(k)}</span>`;

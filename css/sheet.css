@@ -175,7 +175,7 @@ col.w-m { width: var(--m-w); }
 .ytape {   /* a bit of washi tape with the year, on each January when two years show */
   position: absolute; top: 5px; left: 50%; transform: translateX(-50%) rotate(-4deg);
   font: 400 11px/1 var(--hand); color: var(--onpastel); padding: 4px 9px 3px; white-space: nowrap;
-  background: radial-gradient(circle, rgba(255, 255, 255, .55) 1.1px, transparent 1.6px) 0 0 / 7px 7px, color-mix(in srgb, var(--c1) 85%, transparent);
+  background: radial-gradient(circle, rgba(255, 255, 255, .55) 1.1px, transparent 1.6px) 0 0 / 7px 7px, color-mix(in srgb, var(--yc, var(--c1)) 85%, transparent);
   clip-path: polygon(4px 0, calc(100% - 3px) 0, 100% 30%, calc(100% - 4px) 55%, 100% 80%, calc(100% - 2px) 100%, 3px 100%, 0 75%, 4px 50%, 0 22%);
 }
 
@@ -232,8 +232,9 @@ col.w-m { width: var(--m-w); }
 .pname .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
 .pname:hover .pn { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 3px; }
 .pname:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
-.yr { flex: none; font-size: 11.5px; font-weight: 700; padding: 2px 6px 1px; border-radius: 6px; border: 1.3px dashed var(--faint); color: var(--muted); }
-.yr.soft { border-color: transparent; padding-left: 0; }
+/* A pot's year, in that year's own colour (grid.js yearC), so 2026's pots and 2027's are easy to tell apart */
+.yr { flex: none; font-size: 11.5px; font-weight: 700; padding: 2px 7px 1px; border-radius: 6px; color: var(--ink);
+  border: 1.3px solid color-mix(in srgb, var(--yc, var(--faint)), var(--ink) 22%); background: color-mix(in srgb, var(--yc, transparent) 50%, var(--surface)); }
 .tag { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line2); padding: 0 6px; border-radius: 999px; }
 
 /* Shared: each person's row is in their colour — its boxes (grid.js), their name on washi tape, a thick edge and a wash */
@@ -282,7 +283,7 @@ button.due { border: 0; cursor: pointer; font-size: 12.5px; font-weight: 700; pa
 button.due.ok { background: var(--ok-bg); }
 button.due.over { background: var(--over-bg); }
 .grid td.hasflag { position: relative; }
-.flag { position: absolute; z-index: 3; top: 3px; right: 7px; width: 1.8px; height: 30px; border-radius: 1px; background: var(--muted); pointer-events: none; }
+.flag { position: absolute; z-index: 1; top: 3px; right: 7px; width: 1.8px; height: 30px; border-radius: 1px; background: var(--muted); pointer-events: none; }
 .flag::before { content: ''; position: absolute; left: 1.8px; top: 1px; width: 14px; height: 11px; background: var(--fc); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .flag.ok { --fc: var(--ok); }
 .flag.bad { --fc: var(--over); }
@@ -464,7 +465,45 @@ button.due.over { background: var(--over-bg); }
    its own row, and the year tags are solid ── */
 .grid.two td.oy input, .grid.two td.oy .v { color: var(--muted); opacity: .7; }
 .grid.two td.oy::before { opacity: .4; }
-.grid.two .yr:not(.soft) { border-style: solid; border-color: var(--muted); color: var(--ink); background: var(--chip); }
+
+/* ── With 2 years: both years' pots, or just one year's (the buttons over the names, in each year's colour) ── */
+.ypick { display: inline-flex; gap: 4px; }
+.ypick button {
+  border: 1.3px solid var(--line2); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 3px 8px 2px;
+  font: 400 13px/1 var(--hand); cursor: pointer; white-space: nowrap;
+}
+.ypick button[style] { background: color-mix(in srgb, var(--yc) 32%, var(--surface)); }
+.ypick button[aria-pressed=true] { color: var(--ink); border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.ypick button[aria-pressed=true][style] { background: color-mix(in srgb, var(--yc) 65%, var(--surface)); }
+:root.fold .grid .ypick { display: none; }
+.ypick .ys { display: none; }
+@media (max-width: 700px) { .ypick .yl { display: none; } .ypick .ys { display: inline; } .ypick button { font-size: 13px; padding: 3px 7px 2px; } }
+
+/* ── Scrolling across: the names, Amount, Total, ± (and By) stay put. Not on a phone, where they'd fill the screen ── */
+@media (min-width: 701px) {
+  #sheet { scroll-padding: calc(var(--u) * 3) 0 0 var(--frozen-w, var(--name-w)); }
+  .grid .c-amt, .grid .c-tot, .grid .c-diff, .grid .c-by {
+    position: sticky; z-index: 2; background-color: var(--bg);
+    background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: auto, var(--u) var(--u), var(--u) var(--u);
+  }
+  /* grid.js frozenAt() measures where each one starts */
+  .grid .c-amt { left: var(--f-amt, var(--name-w)); }
+  .grid .c-tot { left: var(--f-tot, calc(var(--name-w) + var(--num-w))); }
+  .grid .c-diff { left: var(--f-diff, calc(var(--name-w) + var(--num-w) * 2)); }
+  .grid .c-by { left: var(--f-by, calc(var(--name-w) + var(--num-w) * 2 + var(--u) * 6)); }
+  .grid thead th.c-amt, .grid thead th.c-tot, .grid thead th.c-diff, .grid thead th.c-by { z-index: 4; background-color: var(--paper2); }
+  /* Shared: the dashed line over each pot's first row carries on over them */
+  .grid tr.pp.p1 > td.c-amt, .grid tr.pp.p1 > td.c-tot, .grid tr.pp.p1 > td.c-diff, .grid tr.pp.p1 > td.c-by {
+    background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px), linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 100% 1.5px, auto, var(--u) var(--u), var(--u) var(--u); background-repeat: no-repeat, repeat, repeat, repeat;
+  }
+  /* Dotted paper on them too */
+  :root.paper-dots .grid .c-amt, :root.paper-dots .grid .c-tot, :root.paper-dots .grid .c-diff, :root.paper-dots .grid .c-by {
+    background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px);
+    background-size: auto, var(--u) var(--u); background-position: 0 0, calc(var(--u) / -2) calc(var(--u) / -2);
+  }
+}
 
 /* ── Paper: grid (above), dots, or plain (theme.js makes --grid see-through for both) ── */
 :root.paper-dots #sheet { background-image: radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px); background-position: calc(var(--u) / -2) calc(var(--u) / -2); }

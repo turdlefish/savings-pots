@@ -32,6 +32,7 @@ const state = {
   cheer: pref('cheer', true) !== false,
   boxes: ['off', 'soft', 'washi'].includes(pref('boxes', 'washi')) ? pref('boxes', 'washi') : 'washi',   // the Gantt chart
   fold: !!pref('fold', false),                  // the names column folded to just the stickers (phones)
+  potYears: ['first', 'second'].includes(pref('potYears', 'both')) ? pref('potYears', 'both') : 'both',   // 2 years: whose year's pots
   get paid() { return monthPaid(this.who, M.nowYM()); },   // Honey Pots' ticks for this month, on this tab
 };
 
@@ -148,6 +149,7 @@ mountGrid(sheetEl, {
   addPot: owner => potDialog({ owner }, ctx),
   showShared: () => { state.who = 'j'; setPref('who', 'j'); render(); },
   toggleFold: () => { state.fold = !state.fold; setPref('fold', state.fold); render(); },
+  setPotYears: v => { state.potYears = ['first', 'second'].includes(v) ? v : 'both'; setPref('potYears', state.potYears); render(); },
 });
 document.getElementById('dlg').addEventListener('mousedown', e => { if (e.target.id === 'dlg') closeDialog(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && dialogOpen()) closeDialog(); });

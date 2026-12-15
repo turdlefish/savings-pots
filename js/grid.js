@@ -47,7 +47,8 @@ export function mountGrid(el, handlers) {
 
 /**
  * st: { year, who: 'a' | 'b' | 'j', span: 1 | 2, per: 'month' | 'fortnight', next, done, cheer, boxes: 'off' | 'soft' | 'washi',
- *       fold (the names column shows just the stickers), paid: { planned, done, paid, known } (Honey Pots, this month) }
+ *       fold (the names column shows just the stickers), paid: { planned, done, paid, known } (Honey Pots, this month),
+ *       potYears: 'both' | 'first' | 'second' (with 2 years: both years' pots, or just one year's) }
  */
 export function renderGrid(st) {
   state = st;
@@ -55,7 +56,9 @@ export function renderGrid(st) {
   const years = st.span === 2 ? [st.year, st.year + 1] : [st.year];
   const months = years.flatMap(y => M.monthsOf(y)), first = months[0], last = months[months.length - 1];
   const sec = st.who, slots = sec === 'j' ? [store.me(), store.partner()] : [sec];
-  const rows = M.rowsForYears(years, { next: st.next && st.span === 1 }).filter(r => r.pot.owner === sec);
+  const only = years.length > 1 && (st.potYears === 'first' || st.potYears === 'second') ? years[st.potYears === 'first' ? 0 : 1] : null;
+  const rows = M.rowsForYears(years, { next: st.next && st.span === 1 })
+    .filter(r => r.pot.owner === sec && (only == null || r.py == null || r.py === only));
   rowsByKey = new Map(rows.map(r => [r.key, r]));
 
   // Every row's figures, and whether any has money before or after the months shown (then those columns show).
@@ -79,15 +82,16 @@ export function renderGrid(st) {
   const cols = `<colgroup><col class="w-name"><col class="w-num"><col class="w-num"><col class="w-diff">${by ? '<col class="w-by">' : ''}${early ? '<col class="w-out">' : ''}${months.map(() => '<col class="w-m">').join('')}${late ? '<col class="w-out">' : ''}</colgroup>`;
   const foldTitle = st.fold ? 'Show the names' : 'Fold the names: just the stickers';
   const head = `<thead><tr>
-    <th class="c-name" scope="col"><span class="yhead">${yLabel}</span>${g.fn ? '<span class="perlabel">per fortnight</span>' : ''}<button class="foldbtn" data-fold aria-pressed="${!!st.fold}" title="${foldTitle}" aria-label="${foldTitle}">${st.fold ? '›' : '‹'}</button></th>
-    <th class="c-num" scope="col">Amount</th><th class="c-num" scope="col">Total</th>
+    <th class="c-name" scope="col">${years.length > 1 ? yearPick(years, st.potYears) : `<span class="yhead">${yLabel}</span>`}${g.fn ? '<span class="perlabel">per fortnight</span>' : ''}<button class="foldbtn" data-fold aria-pressed="${!!st.fold}" title="${foldTitle}" aria-label="${foldTitle}">${st.fold ? '›' : '‹'}</button></th>
+    <th class="c-num c-amt" scope="col">Amount</th><th class="c-num c-tot" scope="col">Total</th>
     <th class="c-diff" scope="col" title="Total take away Amount, and stickers">±</th>${by ? '<th class="c-by" scope="col" title="When the money is needed">By</th>' : ''}
     ${early ? `<th class="c-num c-out" scope="col" title="Brought over, and money put in before ${years[0]}">Before<small>${years[0]}</small></th>` : ''}
-    ${months.map(ym => `<th class="c-m${cls(g, ym)}${paidCls(g, ym)}" scope="col" data-ym="${ym}"${paidTitle(g, ym)}>${ym.endsWith('-01') && years.length > 1 ? `<span class="ytape">${ym.slice(0, 4)}</span>` : ''}<span class="mn">${monShort(ym)}</span></th>`).join('')}
+    ${months.map(ym => `<th class="c-m${cls(g, ym)}${paidCls(g, ym)}" scope="col" data-ym="${ym}"${paidTitle(g, ym)}>${ym.endsWith('-01') && years.length > 1 ? `<span class="ytape" style="--yc:var(--c${yearC(+ym.slice(0, 4))})">${ym.slice(0, 4)}</span>` : ''}<span class="mn">${monShort(ym)}</span></th>`).join('')}
     ${late ? `<th class="c-num c-out" scope="col" title="Money already planned for these pots after ${years[years.length - 1]}">After<small>${years[years.length - 1]}</small></th>` : ''}
   </tr></thead>`;
 
-  const people = sec === 'j' ? '' : personRows(sec, g) + `<tr class="gap"><td colspan="${g.span}"></td></tr>`;
+  const gap = `<tr class="gap"><td colspan="${g.span}"></td></tr>`;
+  const people = sec === 'j' ? slots.map(x => personRows(x, g, { shared: true }) + gap).join('') : personRows(sec, g) + gap;
   const pots = rows.map((r, i) => potRows(r, i, slots, sec, g)).join('');
   const sharedLine = sec === 'j' ? '' : sharedRow(sec, g);
   const secName = sec === 'j' ? 'Shared pots' : nameOf(sec);
@@ -103,6 +107,7 @@ export function renderGrid(st) {
     ? { k: act.dataset.k, s: act.selectionStart, e: act.selectionEnd, v: act.value, edited: act.value !== (act.dataset.orig ?? '') } : null;
   const sx = host.scrollLeft, sy = host.scrollTop;
   host.innerHTML = `<table class="grid${by ? '' : ' noby'}${g.fn ? ' fn' : ''}${years.length > 1 ? ' two' : ''}${boxes ? ` bx bx-${boxes}` : ''}">${cols}${head}${body}</table>`;
+  frozenAt(host.querySelector('table.grid'), by);
   host.scrollLeft = sx; host.scrollTop = sy;
   if (keep) {
     const n = host.querySelector(`input[data-k="${CSS.escape(keep.k)}"]`);
@@ -116,8 +121,27 @@ export function renderGrid(st) {
   }
 }
 
+/**
+ * Where Amount, Total, ± (and By) stay put when the months scroll across: right after the names, as wide as they
+ * really are (the names column grows to fit the longest name, so it can be wider than it's set to be).
+ */
+function frozenAt(t, by) {
+  if (!t) return;
+  const w = [...t.querySelectorAll('col')].slice(0, by ? 5 : 4).map(c => parseFloat(getComputedStyle(c).width) || 0);
+  let x = w[0];
+  [['--f-amt', 1], ['--f-tot', 2], ['--f-diff', 3], ['--f-by', 4]].forEach(([k, i]) => { if (i < w.length) { t.style.setProperty(k, x + 'px'); x += w[i]; } });
+  host.style.setProperty('--frozen-w', x + 'px');
+}
+
 /** This month, and the first month of a year when two years show side by side. */
 const cls = (g, ym) => (ym === g.now ? ' now' : '') + (g.years.length > 1 && ym.endsWith('-01') && ym > g.first ? ' ys' : '');
+/** Each year has a colour of its own (its pots' year tags, its washi tape in the heading, its button above the names). */
+export const yearC = y => [2, 4, 1, 3, 0][((y % 5) + 5) % 5];
+/** With 2 years: both years' pots, or just the first's or the second's (ongoing pots show either way). */
+function yearPick(years, cur = 'both') {
+  const opts = [['both', 'Both', `Both years’ pots: ${years[0]} and ${years[1]}`], ['first', String(years[0]), `Just ${years[0]}’s pots`], ['second', String(years[1]), `Just ${years[1]}’s pots`]];
+  return `<span class="ypick" role="group" aria-label="Which year’s pots">${opts.map(([k, l, t]) => `<button data-potyears="${k}" aria-pressed="${(cur || 'both') === k}" title="${t}"${k === 'both' ? '' : ` style="--yc:var(--c${yearC(+l)})"`}><span class="yl">${l}</span><span class="ys">${k === 'both' ? 'Both' : '’' + l.slice(2)}</span></button>`).join('')}</span>`;
+}
 /** This month's circle, once every pot planned for it is ticked paid in Honey Pots (on this tab). */
 const paidCls = (g, ym) => (ym === g.now && g.paid && g.paid.paid ? ' paid' : '');
 function paidTitle(g, ym) {
@@ -137,13 +161,16 @@ function monthCell(g, ym, k, v, label, extra = '', mark = '', pre = '') {
 }
 
 /** A person's Savings (typed in), what's In pots, and what's Leftover each month, with the sums. */
-function personRows(s, g) {
+function personRows(s, g, { shared = false } = {}) {
   const checks = g.months.map(ym => ({ ym, ...M.monthCheck(s, ym) }));
   const sum = f => checks.reduce((t, c) => t + (f(c) || 0), 0);
   const who = nameOf(s);
   // Folded, each label is a sticker: a piggy for Savings, a honey jar for In pots, a coin for Leftover.
   const STK = { Savings: 'svg:piggy', 'In pots': 'svg:jar', Leftover: 'svg:coin' };
-  const lead = (label, total, extra = '') => `<th class="c-name" scope="row" title="${label}"><span class="plabel"><span class="lf">${label}</span>${sticker(STK[label], { cls: 'tsk lsk', key: 'lbl' + label + s, max: 7 })}</span></th><td class="c-num"></td><td class="c-num ro ${extra}">${total}</td><td class="c-diff"></td>${g.by ? '<td class="c-by"></td>' : ''}${g.early ? '<td class="c-num c-out"></td>' : ''}`;
+  // On Shared each of you has these three rows too, in your own colour, your name on washi tape by Savings.
+  const pc = shared ? ` style="--pc:${esc(person(s).color)}"` : '';
+  const tag = label => (shared && label === 'Savings' ? `<span class="pill" style="--wc:${esc(person(s).color)}">${esc(who)}</span>` : '');
+  const lead = (label, total, extra = '') => `<th class="c-name" scope="row" title="${shared ? `${esc(namesOf(s))} ${label.toLowerCase()}` : label}"><div class="nm"><span class="plabel"><span class="lf">${label}</span>${sticker(STK[label], { cls: 'tsk lsk', key: 'lbl' + label + s, max: 7 })}</span>${tag(label)}</div></th><td class="c-num c-amt"></td><td class="c-num c-tot ro ${extra}">${total}</td><td class="c-diff"></td>${g.by ? '<td class="c-by"></td>' : ''}${g.early ? '<td class="c-num c-out"></td>' : ''}`;
   const tail = g.late ? '<td class="c-num c-out"></td>' : '';
   const stateOf = c => (c.savings == null ? '' : near(c.left, 0) ? 'ok' : c.left > 0 ? 'under' : 'over');
   const show = v => (g.fn ? perFortnight(v) : v);
@@ -153,10 +180,10 @@ function personRows(s, g) {
   const savingsCells = checks.map(c => (g.fn
     ? `<td class="c-m ro fnc${cls(g, c.ym)}${c.own ? '' : ' inh'}">${c.savings == null ? '' : num(perFortnight(c.savings))}</td>`
     : `<td class="c-m${cls(g, c.ym)}">${cellInput(`t|${s}|${c.ym}`, c.ym, c.savings, `${namesOf(s)} savings, ${ymLabel(c.ym)}`, c.own ? '' : 'inh')}</td>`)).join('');
-  return `<tr class="pr sv">${lead('Savings', num(sum(c => c.savings)))}${savingsCells}${tail}</tr>
-    <tr class="pr ro-row">${lead('In pots', num(sum(c => c.inPots)))}${checks.map(c =>
+  return `<tr class="pr sv"${pc}>${lead('Savings', num(sum(c => c.savings)))}${savingsCells}${tail}</tr>
+    <tr class="pr ro-row"${pc}>${lead('In pots', num(sum(c => c.inPots)))}${checks.map(c =>
       `<td class="c-m ro${cls(g, c.ym)}">${c.inPots ? num(show(c.inPots)) : ''}</td>`).join('')}${tail}</tr>
-    <tr class="pr ro-row last">${lead('Leftover', near(yearLeft, 0) ? '' : num(yearLeft), near(yearLeft, 0) ? '' : yearLeft > 0 ? 'under' : 'over')}${checks.map(c =>
+    <tr class="pr ro-row last"${pc}>${lead('Leftover', near(yearLeft, 0) ? '' : num(yearLeft), near(yearLeft, 0) ? '' : yearLeft > 0 ? 'under' : 'over')}${checks.map(c =>
       `<td class="c-m ro left ${stateOf(c)}${cls(g, c.ym)}" title="${esc(leftTitle(c))}">${leftText(c)}</td>`).join('')}${tail}</tr>`;
 }
 
@@ -166,7 +193,7 @@ function sharedRow(s, g) {
   const vals = g.months.map(ym => M.monthCheck(s, ym).shared), total = vals.reduce((t, v) => t + v, 0);
   return `<tr class="pot sharedline">
     <th class="c-name" scope="row"><div class="nm"><button class="pname" data-goshared title="See the shared pots">${sticker('svg:heart', { cls: 'tsk', key: 'shared' + s, max: 7 })}<span class="pn">Shared pots</span><span class="tag">${esc(namesOf(s))} part</span></button></div></th>
-    <td class="c-num"></td><td class="c-num ro">${total ? num(total) : ''}</td><td class="c-diff"></td>${g.by ? '<td class="c-by"></td>' : ''}${g.early ? '<td class="c-num c-out"></td>' : ''}
+    <td class="c-num c-amt"></td><td class="c-num c-tot ro">${total ? num(total) : ''}</td><td class="c-diff"></td>${g.by ? '<td class="c-by"></td>' : ''}${g.early ? '<td class="c-num c-out"></td>' : ''}
     ${g.months.map((ym, i) => `<td class="c-m ro${cls(g, ym)}">${vals[i] ? num(g.fn ? perFortnight(vals[i]) : vals[i]) : ''}</td>`).join('')}
     ${g.late ? '<td class="c-num c-out"></td>' : ''}
   </tr>`;
@@ -176,7 +203,8 @@ function sharedRow(s, g) {
 function nameButton(r, g) {
   const label = r.py != null ? M.potYear(r.pot.id, r.py)?.label : null;
   const showYear = r.py != null && (g.years.length > 1 || r.other || !g.years.includes(r.py));
-  const yr = showYear ? `<span class="yr">${esc(label || r.py)}</span>` : label ? `<span class="yr soft">${esc(label)}</span>` : '';
+  const yc = r.py != null ? ` style="--yc:var(--c${yearC(r.py)})"` : '';
+  const yr = showYear ? `<span class="yr"${yc}>${esc(label || r.py)}</span>` : label ? `<span class="yr soft"${yc}>${esc(label)}</span>` : '';
   const k = potSticker(r.pot);
   // A pot without a sticker shows its first letter when the names are folded.
   const mark = k === 'none' ? `<span class="pini" aria-hidden="true">${esc((r.pot.name || '?').trim()[0] || '?')}</span>` : sticker(k, { cls: 'tsk', key: r.pot.id, max: 7 });
@@ -237,8 +265,8 @@ function potRows(r, i, slots, sec, g) {
     const bc = shared ? esc(person(s).color) : `var(--c${c % 9})`;
     return `<tr class="${rowCls}" style="--bc:${bc};--pat:var(--pat${c % 3})${shared ? `;--pp:${esc(person(s).color)}` : ''}">
       <th class="c-name" scope="row"><div class="nm">${first ? nameButton(r, g) : ''}${apart}${whose}</div></th>
-      <td class="c-num">${cellInput(`a|${r.key}|${s}`, 'amt', f.target, `${label} amount`)}</td>
-      <td class="c-num ro${outside ? ' outside' : ''}"${outside ? ` title="${esc('Counts ' + outside + ' too')}"` : ''}>${f.total ? num(f.total) : ''}</td>
+      <td class="c-num c-amt">${cellInput(`a|${r.key}|${s}`, 'amt', f.target, `${label} amount`)}</td>
+      <td class="c-num c-tot ro${outside ? ' outside' : ''}"${outside ? ` title="${esc('Counts ' + outside + ' too')}"` : ''}>${f.total ? num(f.total) : ''}</td>
       <td class="c-diff ${diffCls}" title="${esc(diffTitle)}">${diff}</td>
       ${g.by ? `<td class="c-by">${byCell}</td>` : ''}
       ${g.early ? `<td class="c-num c-out ro${runIn ? ' stub-l' : ''}"${runIn ? ` title="Saving since ${esc(ymLabel(runIn.from))}"` : ''}>${runIn ? `<em class="from">${monYr(runIn.from)}</em>` : ''}${before}</td>` : ''}
@@ -278,6 +306,8 @@ function commit(inp, { quiet = false } = {}) {
 
 function onClick(e) {
   if (e.target.closest('[data-fold]')) { on.toggleFold(); return; }
+  const py = e.target.closest('[data-potyears]');
+  if (py) { on.setPotYears(py.dataset.potyears); return; }
   const p = e.target.closest('[data-pot]');
   if (p) { const r = rowsByKey.get(p.dataset.pot); if (r) on.openPot(r); return; }
   const d = e.target.closest('[data-due]');
