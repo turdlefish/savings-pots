@@ -458,6 +458,13 @@ button.due.over { background: var(--over-bg); }
 .note { background: var(--chip); padding: 10px 12px; border-radius: 10px; font-size: 13px; }
 .code { font-family: ui-monospace, Consolas, monospace; font-size: 15px; background: var(--chip); padding: 10px 12px; border-radius: 10px; word-break: break-all; }
 
+/* ── Two years side by side: each yearly pot has a row per year ("Health 2026", "Health 2027"). The months outside a
+   row's own year are faded (money there is saved early or late for that year), so each year's money is plainly in
+   its own row, and the year tags are solid ── */
+.grid.two td.oy input, .grid.two td.oy .v { color: var(--muted); opacity: .7; }
+.grid.two td.oy::before { opacity: .4; }
+.grid.two .yr:not(.soft) { border-style: solid; border-color: var(--muted); color: var(--ink); background: var(--chip); }
+
 /* ── Paper: grid (above), dots, or plain (theme.js makes --grid see-through for both) ── */
 :root.paper-dots #sheet { background-image: radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px); background-position: calc(var(--u) / -2) calc(var(--u) / -2); }
 :root.paper-dots .grid thead th, :root.paper-dots .grid tbody th.c-name {

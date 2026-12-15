@@ -104,8 +104,21 @@ function toThisMonth() {
 }
 
 // Redraw at most once a frame. Your partner's changes wait while you're typing in a cell or in a pop-up.
-let queued = false, waiting = false;
+// And no redraw in the middle of a click: leaving a cell you typed in saves it as the mouse goes down (or a finger
+// touches), and redrawing before it comes up again would swap the year tab or button under it, so the click would
+// be lost. The redraw waits for the press to end (or a second and a half, for a press that never comes up).
+let queued = false, waiting = false, pressed = false, owed = false, pressTimer = null;
+document.addEventListener('pointerdown', () => { pressed = true; clearTimeout(pressTimer); pressTimer = setTimeout(released, 1500); }, true);
+function released() {
+  clearTimeout(pressTimer);
+  if (!pressed) return;
+  pressed = false;
+  if (owed) { owed = false; schedule('local'); }
+}
+document.addEventListener('pointerup', released, true);
+document.addEventListener('pointercancel', released, true);
 function schedule(source) {
+  if (pressed) { owed = true; return; }
   const a = document.activeElement;
   const typing = a && a.matches && a.matches('#sheet input[data-k]') && a.value !== (a.dataset.orig ?? '');
   if (source === 'remote' && (typing || dialogOpen())) { waiting = true; return; }

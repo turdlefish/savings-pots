@@ -224,6 +224,8 @@ function potRows(r, i, slots, sec, g) {
     const cells = g.months.map(ym => {
       const v = M.monthValue(r, s, ym), run = runs.find(x => ym >= x.from && ym <= x.to);
       let mark = run ? ` b${ym === run.from ? ' bs' : ''}${ym === run.to ? ' be' : ''}${dueYM && ym > dueYM && run.from <= dueYM ? ' late' : ''}` : '';
+      // Two years side by side: a yearly pot's months outside its own year are faded (its other year has a row of its own).
+      if (g.years.length > 1 && r.py != null && M.yearOfYM(ym) !== r.py) mark += ' oy';
       let flag = '';
       if (ym === dueYM) { mark += ' hasflag'; flag = `<span class="flag ${due.ok ? 'ok' : 'bad'}" aria-hidden="true"></span>`; }
       return monthCell(g, ym, `c|${r.key}|${s}|${ym}`, v, `${label}, ${ymLabel(ym)}`, v < 0 ? 'neg' : '', mark, flag);
