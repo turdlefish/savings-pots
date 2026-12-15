@@ -173,6 +173,16 @@ async function fetchDocs(fks, space) {
   return out;
 }
 
+/**
+ * Another app's rows in your space, only to read (Honey Pots' ticks for paid.js): full keys in, then
+ * [{ key, updated_at }] with stampsOnly, else [{ key, updated_at, entry }]. null when it can't look.
+ */
+export async function readOther(fks, { stampsOnly = false } = {}) {
+  if (!session || !canSync() || navigator.onLine === false || !fks.length) return null;
+  if (stampsOnly) return await api('?select=key,updated_at&key=' + encodeURIComponent(inList(fks))) || [];
+  return fetchDocs(fks);
+}
+
 function fetchStamps(all) {
   const space = session.space;
   if (all) return api('?select=key,updated_at&key=' + encodeURIComponent(`like.${NS}:${space}:p:*`));

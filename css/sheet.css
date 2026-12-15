@@ -33,7 +33,7 @@
   --line: #3B3457; --line2: #4C4469; --chip: #353051; --zebra: rgba(196, 182, 255, .045); --hover: rgba(196, 182, 255, .09);
   --focus: #CDBDF8; --nowtint: rgba(255, 255, 255, .035); --circle: #FF9F8C;
   --ok: #95E2B7; --ok-bg: #2B4A40; --under: #F8C57C; --under-bg: #4A3A2A; --over: #FF9F8C; --over-bg: #4D2E3A;
-  --done: #95E2B7; --donewash: 7%; --hl: 30%;
+  --done: #95E2B7; --donewash: 7%; --hl: 50%;
   --c0: #FFC39C; --c1: #FFE18F; --c2: #A3D6F7; --c3: #CDBDF8; --c4: #FFB8D2; --c5: #FFADA0; --c6: #B9C6FA; --c7: #EAD7B5; --c8: #ECBDEC;
   --fill: 22%; --edge-mix: 0%; --wmix: 60%;
   --tint-sv: 17%; --tint-pr: 10%; --tint-pp: 10%;
@@ -49,7 +49,7 @@
     --line: #3B3457; --line2: #4C4469; --chip: #353051; --zebra: rgba(196, 182, 255, .045); --hover: rgba(196, 182, 255, .09);
     --focus: #CDBDF8; --nowtint: rgba(255, 255, 255, .035); --circle: #FF9F8C;
     --ok: #95E2B7; --ok-bg: #2B4A40; --under: #F8C57C; --under-bg: #4A3A2A; --over: #FF9F8C; --over-bg: #4D2E3A;
-    --done: #95E2B7; --donewash: 7%; --hl: 30%;
+    --done: #95E2B7; --donewash: 7%; --hl: 50%;
     --c0: #FFC39C; --c1: #FFE18F; --c2: #A3D6F7; --c3: #CDBDF8; --c4: #FFB8D2; --c5: #FFADA0; --c6: #B9C6FA; --c7: #EAD7B5; --c8: #ECBDEC;
     --fill: 22%; --edge-mix: 0%; --wmix: 60%;
     --tint-sv: 17%; --tint-pr: 10%; --tint-pp: 10%;
@@ -194,6 +194,7 @@ col.w-m { width: var(--m-w); }
 /* Each person's Savings, In pots and Leftover: a wash of their colour, then a dotted line before the pots */
 .grid tr.pr { --tint: color-mix(in srgb, var(--pc) var(--tint-pr), transparent); }
 .grid tr.pr.sv { --tint: color-mix(in srgb, var(--pc) var(--tint-sv), transparent); }
+.grid tr.pr.last { --tint: color-mix(in srgb, var(--pc) var(--tint-left, var(--tint-pr)), transparent); }
 .grid tr.gap td {
   height: var(--u); padding: 0;
   background: radial-gradient(circle, var(--grid2) 1.4px, transparent 1.9px) 0 50% / 9px var(--u) repeat-x;
@@ -208,7 +209,15 @@ col.w-m { width: var(--m-w); }
 .grid tr.pot:hover { --tint: var(--hover); }
 .grid tr.pot.reached { --tint: color-mix(in srgb, var(--done) var(--donewash), transparent); }
 .grid tr.pot.reached:hover { --tint: color-mix(in srgb, var(--done) calc(var(--donewash) + 8%), transparent); }
-.grid tr.reached .pn { background: linear-gradient(transparent 60%, color-mix(in srgb, var(--done) var(--hl), transparent) 60% 92%, transparent 92%); }
+.grid tr.reached .pn {   /* the highlighter: from the top of the letters to a little under them */
+  padding-top: 3px; padding-bottom: 3px;
+  background: linear-gradient(transparent 26%, color-mix(in srgb, var(--done) var(--hl), transparent) 26%);
+}
+/* By night the name on the highlighter gets a soft dark edge, so it reads on any green */
+:root[data-theme="dark"] .grid tr.reached .pn { text-shadow: 0 0 2px #1B1830, 0 0 3px rgba(27, 24, 48, .9); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .grid tr.reached .pn { text-shadow: 0 0 2px #1B1830, 0 0 3px rgba(27, 24, 48, .9); }
+}
 .nm { display: flex; align-items: center; gap: 8px; min-width: 0; height: calc(var(--u) * 2); }
 .pname { border: 0; background: none; padding: 0; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; min-width: 0; font: 700 15.5px/1.2 var(--round); text-align: left; }
 .pname .pn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
@@ -299,8 +308,8 @@ button.due.over { background: var(--over-bg); }
   --pat1: linear-gradient(135deg, var(--wp2) 25%, transparent 25% 50%, var(--wp2) 50% 75%, transparent 75%) 0 0 / 9px 9px;
   --pat2: linear-gradient(90deg, var(--wp2) 50%, transparent 50%) 0 0 / 9px 9px, linear-gradient(var(--wp2) 50%, transparent 50%) 0 0 / 9px 9px;
 }
-.grid.bx-washi td.b::before, .grid.bx-washi td.stub-l::before, .grid.bx-washi td.stub-r::before {
-  top: 8px; bottom: 8px; border: 0; border-radius: 0; background: var(--pat), color-mix(in srgb, var(--bc) var(--wmix), transparent);
+.grid.bx-washi td.b::before, .grid.bx-washi td.stub-l::before, .grid.bx-washi td.stub-r::before {   /* 26px of tape in a 36px row */
+  top: 5px; bottom: 5px; border: 0; border-radius: 0; background: var(--pat), color-mix(in srgb, var(--bc) var(--wmix), transparent);
 }
 .grid.bx-washi td.bs::before { left: 4px; background-position: -4px 0; clip-path: polygon(0 10%, 4px 0, 100% 0, 100% 100%, 3px 100%, 0 86%, 4px 70%, 0 52%, 3px 34%); }
 .grid.bx-washi td.be::before { right: 4px; clip-path: polygon(0 0, calc(100% - 3px) 0, 100% 16%, calc(100% - 4px) 34%, 100% 52%, calc(100% - 3px) 70%, 100% 88%, calc(100% - 4px) 100%, 0 100%); }
@@ -432,6 +441,60 @@ button.due.over { background: var(--over-bg); }
 .or { text-align: center; color: var(--muted); font-size: 12px; }
 .note { background: var(--chip); padding: 10px 12px; border-radius: 10px; font-size: 13px; }
 .code { font-family: ui-monospace, Consolas, monospace; font-size: 15px; background: var(--chip); padding: 10px 12px; border-radius: 10px; word-break: break-all; }
+
+/* ── Paper: grid (above), dots, or plain (theme.js makes --grid see-through for both) ── */
+:root.paper-dots #sheet { background-image: radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px); background-position: calc(var(--u) / -2) calc(var(--u) / -2); }
+:root.paper-dots .grid thead th, :root.paper-dots .grid tbody th.c-name {
+  background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px);
+  background-size: auto, var(--u) var(--u); background-position: 0 0, calc(var(--u) / -2) calc(var(--u) / -2);
+}
+:root.paper-dots .grid tr.pp.p1 > th.c-name {
+  background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px), linear-gradient(var(--tint, transparent), var(--tint, transparent)), radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px);
+  background-size: 100% 1.5px, auto, var(--u) var(--u); background-repeat: no-repeat, repeat, repeat; background-position: 0 0, 0 0, calc(var(--u) / -2) calc(var(--u) / -2);
+}
+
+/* ── Settings: the palettes, each a little page of its own paper ── */
+.pal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pal { border: 1.5px solid var(--line2); background: var(--surface); color: var(--ink); border-radius: 13px; padding: 5px 5px 6px; cursor: pointer; display: grid; gap: 4px; text-align: center; font: inherit; }
+.pal[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.pal-prev { position: relative; height: 48px; border-radius: 8px; overflow: hidden; background: var(--pbg); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .07); }
+.pal-prev::before { content: ''; position: absolute; inset: 0 0 auto 0; height: 9px; background: var(--pst); }
+.pal-prev::after { content: ''; position: absolute; inset: 9px 0 0 0; background-image: linear-gradient(var(--pgr) 1px, transparent 1px), linear-gradient(90deg, var(--pgr) 1px, transparent 1px); background-size: 6px 6px; }
+.pal-prev i { position: absolute; z-index: 1; height: 7px; border-radius: 4px; }
+.pal-prev i:nth-child(1) { top: 15px; left: 7px; width: 52%; background: var(--b1); }
+.pal-prev i:nth-child(2) { top: 26px; left: 20px; width: 50%; background: var(--b2); }
+.pal-prev i:nth-child(3) { top: 37px; left: 11px; width: 36%; background: var(--b3); }
+.pal-prev b { position: absolute; z-index: 1; right: 7px; top: 15px; width: 13px; height: 13px; border-radius: 50%; border: 1.7px solid var(--pac); }
+.pal-prev em { position: absolute; z-index: 1; right: 6px; bottom: 4px; font: 700 10px/1 var(--round); font-style: normal; color: var(--pink); }
+.pal-name { font-size: 12px; font-weight: 700; }
+
+/* ── Folded names (handy on a phone): the first column shows just each pot's sticker ── */
+.foldbtn {
+  position: absolute; right: 6px; bottom: 9px; width: 26px; height: 26px; padding: 0 0 2px; border: 0; border-radius: 50%; cursor: pointer;
+  display: grid; place-items: center; background: var(--chip); color: var(--muted); font: 700 17px/1 var(--round);
+}
+.foldbtn:hover { color: var(--ink); background: var(--hover); }
+.stk.lsk, .tape .ls, .pini { display: none; }
+.pini { width: 24px; height: 24px; flex: none; border-radius: 50%; place-items: center; font: 700 12px/1 var(--round); color: var(--onpastel); background: color-mix(in srgb, var(--bc, var(--c4)) 70%, transparent); }
+:root.fold { --name-w: calc(var(--u) * 3); }
+:root.fold .grid .lf, :root.fold .grid .pn, :root.fold .grid .yr, :root.fold .grid .tag, :root.fold .grid .pill,
+:root.fold .grid .doodle, :root.fold .grid .yhead, :root.fold .grid .perlabel { display: none; }
+:root.fold .stk.lsk { display: inline-grid; }
+:root.fold .tape .ls { display: inline; }
+:root.fold .pini { display: grid; }
+:root.fold .grid tbody th.c-name, :root.fold .grid thead th.c-name { padding: 0 2px; text-align: center; }
+:root.fold .nm, :root.fold .pname { justify-content: center; gap: 0; }
+:root.fold .tape { padding: 7px 11px 5px 10px; font-size: 16px; transform-origin: center; }
+:root.fold .addbtn { margin-left: 0; padding: 6px 10px; font-size: 17px; }
+:root.fold .foldbtn { right: 50%; transform: translateX(50%); }
+
+/* ── This month's circle once Honey Pots has every pot ticked paid: green, with a tick ── */
+.grid thead th.now.paid .mn::after { border-color: var(--ok); border-width: 2.2px; }
+.grid thead th.now.paid .mn::before {
+  content: '✓'; position: absolute; z-index: 1; top: -16px; right: -9px; width: 17px; height: 17px; border-radius: 50%;
+  display: grid; place-items: center; font: 900 11px/1 var(--round); color: var(--ink); background: var(--done); transform: rotate(10deg);
+  box-shadow: 0 0 0 1.5px var(--paper2), 0 1px 3px rgba(0, 0, 0, .2);
+}
 
 /* ── Phones ── */
 @media (max-width: 700px) {

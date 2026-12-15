@@ -1,15 +1,19 @@
 // Start-up, the top bar (the years, one or two at a time, whose pots, a month or a fortnight, day or night),
-// and redrawing when anything changes. The Gantt chart (off, soft boxes or washi tape) is in Settings.
+// and redrawing when anything changes. The palette, paper and Gantt chart (off, soft boxes or washi tape) are
+// in Settings; the names column folds to just the stickers; this month's circle shows when Honey Pots has
+// every pot ticked paid.
 
 import * as store from './store.js';
 import * as M from './model.js';
 import { CONFIG, APP } from './config.js';
 import { runOnboarding, ICON } from './onboarding.js';
-import { person, pref, setPref, applyTheme, isDark } from './people.js';
+import { person, pref, setPref, isDark } from './people.js';
+import { applyLook } from './theme.js';
 import { mountGrid, renderGrid } from './grid.js';
 import { potDialog, newYearDialog, settingsDialog } from './dialogs.js';
 import { esc, closeDialog, dialogOpen } from './ui.js';
 import { sticker } from './stickers.js';
+import { startPaid, onPaid, monthPaid } from './paid.js';
 
 const topEl = document.getElementById('top');
 const sheetEl = document.getElementById('sheet');
@@ -21,11 +25,13 @@ const state = {
   next: !!pref('next', false),
   done: pref('doneSticker', 'mix'),             // 'mix', a sticker key, or 'off'
   cheer: pref('cheer', true) !== false,
-  boxes: ['off', 'soft', 'washi'].includes(pref('boxes', 'soft')) ? pref('boxes', 'soft') : 'soft',   // the Gantt chart
+  boxes: ['off', 'soft', 'washi'].includes(pref('boxes', 'washi')) ? pref('boxes', 'washi') : 'washi',   // the Gantt chart
+  fold: !!pref('fold', false),                  // the names column folded to just the stickers (phones)
+  get paid() { return monthPaid(this.who, M.nowYM()); },   // Honey Pots' ticks for this month, on this tab
 };
 
-applyTheme();
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => render());
+applyLook();
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { applyLook(); render(); });
 
 const ctx = {
   get year() { return state.year; },
@@ -59,6 +65,7 @@ function topbar() {
 
 function render() {
   try {
+    document.documentElement.classList.toggle('fold', state.fold);
     topbar();
     renderGrid(state);
   } catch (e) {
@@ -99,17 +106,19 @@ topEl.addEventListener('click', e => {
   if (t.dataset.who) { state.who = t.dataset.who; setPref('who', state.who); return render(); }
   if (t.dataset.per) { state.per = t.dataset.per; setPref('per', state.per); return render(); }
   if (t.hasAttribute('data-next')) { state.next = !state.next; setPref('next', state.next); return render(); }
-  if (t.hasAttribute('data-theme')) { setPref('theme', isDark() ? 'light' : 'dark'); applyTheme(); return render(); }
+  if (t.hasAttribute('data-theme')) { setPref('theme', isDark() ? 'light' : 'dark'); applyLook(); return render(); }
   if (t.hasAttribute('data-settings')) settingsDialog(ctx);
 });
 mountGrid(sheetEl, {
   openPot: (row, opts = {}) => potDialog({ row, focus: opts.focus }, ctx),
   addPot: owner => potDialog({ owner }, ctx),
   showShared: () => { state.who = 'j'; setPref('who', 'j'); render(); },
+  toggleFold: () => { state.fold = !state.fold; setPref('fold', state.fold); render(); },
 });
 document.getElementById('dlg').addEventListener('mousedown', e => { if (e.target.id === 'dlg') closeDialog(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && dialogOpen()) closeDialog(); });
 store.on((doc, source) => schedule(source));
+onPaid(() => schedule('remote'));
 store.onStatus(st => { const d = document.getElementById('syncDot'); if (d) { d.dataset.state = st.state; d.title = 'Sync: ' + st.state; } });
 
 function start() {
@@ -117,6 +126,7 @@ function start() {
   render();
   toThisMonth();
   store.startSync().then(() => render());
+  startPaid();
 }
 
 if (store.getSession()) start();

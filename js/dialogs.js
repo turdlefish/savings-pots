@@ -3,7 +3,8 @@
 import * as M from './model.js';
 import * as store from './store.js';
 import { CONFIG, VERSION, canSync } from './config.js';
-import { person, nameOf, ownerName, COLORS, saveProfile, pref, setPref, applyTheme } from './people.js';
+import { person, nameOf, ownerName, COLORS, saveProfile, pref, setPref } from './people.js';
+import { PALETTES, PAPERS, currentPalette, currentPaper, applyLook, paletteCard } from './theme.js';
 import { esc, num, parseMoney, money, uid, ymLabel, openDialog, closeDialog, confirmDialog, toast, copyText } from './ui.js';
 import { seedAvailable, importSheet } from './importer.js';
 import { CATEGORIES, DONE_STYLES, potSticker, sticker, stickerInner } from './stickers.js';
@@ -223,7 +224,9 @@ export async function settingsDialog(ctx) {
       <small class="hint">Your partner joins with this code (the same one as your other apps).</small></div>` : ''}
     <div class="field"><span>Sync</span><div class="coderow"><span class="muted">${esc(syncText)}${CONFIG.mock ? ' · test server' : ''}</span>${canSync() ? '<button type="button" class="btn ghost sm" data-sync>Sync now</button>' : ''}</div></div>
     <div class="field"><span>Look</span>${seg('theme', [['auto', 'Same as this device'], ['light', 'Day'], ['dark', 'Night']], pref('theme', 'auto'))}</div>
-    <div class="field"><span>Gantt chart</span>${seg('boxes', [['off', 'Off'], ['soft', 'Soft box'], ['washi', 'Washi tape']], pref('boxes', 'soft'))}
+    <div class="field"><span>Palette</span><div class="pal-grid" id="sd-pals">${PALETTES.map(p => paletteCard(p, p.id === currentPalette().id)).join('')}</div></div>
+    <div class="field"><span>Paper</span>${seg('paper', PAPERS, currentPaper())}</div>
+    <div class="field"><span>Gantt chart</span>${seg('boxes', [['off', 'Off'], ['soft', 'Soft box'], ['washi', 'Washi tape']], pref('boxes', 'washi'))}
       <small class="hint">A box over the months each pot is saved in</small></div>
     <div class="field"><span>Sticker when a pot is done</span>
       <div class="donepick">${[...DONE_STYLES, ['off', 'Just a tick']].map(([k, l]) => `<button type="button" data-donestk="${esc(k)}" aria-pressed="${pref('doneSticker', 'mix') === k}">${k === 'off' ? '<span class="justtick">✓</span>'
@@ -242,7 +245,20 @@ export async function settingsDialog(ctx) {
     const th = e.target.closest('[data-seg="theme"] [data-v]');
     if (th) {
       th.parentElement.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === th)));
-      setPref('theme', th.dataset.v); applyTheme(); ctx.render();
+      setPref('theme', th.dataset.v); applyLook(); ctx.render();
+      el.querySelector('#sd-pals').innerHTML = PALETTES.map(p => paletteCard(p, p.id === currentPalette().id)).join('');   // the cards in Day or Night
+      return;
+    }
+    const pal = e.target.closest('[data-pal]');
+    if (pal) {
+      el.querySelectorAll('[data-pal]').forEach(x => x.setAttribute('aria-pressed', String(x === pal)));
+      setPref('palette', pal.dataset.pal); applyLook(); ctx.render();
+      return;
+    }
+    const pp = e.target.closest('[data-seg="paper"] [data-v]');
+    if (pp) {
+      pp.parentElement.querySelectorAll('[data-v]').forEach(x => x.setAttribute('aria-pressed', String(x === pp)));
+      setPref('paper', pp.dataset.v); applyLook();
       return;
     }
     const bx = e.target.closest('[data-seg="boxes"] [data-v]');

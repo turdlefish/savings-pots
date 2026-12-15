@@ -45,7 +45,10 @@ export function mountGrid(el, handlers) {
   host.addEventListener('paste', onPaste);
 }
 
-/** st: { year, who: 'a' | 'b' | 'j', span: 1 | 2, per: 'month' | 'fortnight', next, done, cheer, boxes: 'off' | 'soft' | 'washi' } */
+/**
+ * st: { year, who: 'a' | 'b' | 'j', span: 1 | 2, per: 'month' | 'fortnight', next, done, cheer, boxes: 'off' | 'soft' | 'washi',
+ *       fold (the names column shows just the stickers), paid: { planned, done, paid, known } (Honey Pots, this month) }
+ */
 export function renderGrid(st) {
   state = st;
   const boxes = st.boxes === 'soft' || st.boxes === 'washi' ? st.boxes : null;
@@ -67,29 +70,31 @@ export function renderGrid(st) {
   }
   const by = rows.some(r => M.duesOf(r).length);
   const g = {
-    years, months, first, last, now: M.nowYM(), fn: st.per === 'fortnight', early, late, by, figs, boxes,
+    years, months, first, last, now: M.nowYM(), fn: st.per === 'fortnight', early, late, by, figs, boxes, paid: st.paid || null,
     colour: new Map(M.allPots().map((p, i) => [p.id, i])),   // each pot's box colour, the same on every tab and year
     span: 4 + (by ? 1 : 0) + (early ? 1 : 0) + months.length + (late ? 1 : 0),
   };
   const yLabel = years.length > 1 ? `${years[0]}–${String(years[1]).slice(2)}` : String(years[0]);
 
   const cols = `<colgroup><col class="w-name"><col class="w-num"><col class="w-num"><col class="w-diff">${by ? '<col class="w-by">' : ''}${early ? '<col class="w-out">' : ''}${months.map(() => '<col class="w-m">').join('')}${late ? '<col class="w-out">' : ''}</colgroup>`;
+  const foldTitle = st.fold ? 'Show the names' : 'Fold the names: just the stickers';
   const head = `<thead><tr>
-    <th class="c-name" scope="col"><span class="yhead">${yLabel}</span>${g.fn ? '<span class="perlabel">per fortnight</span>' : ''}</th>
+    <th class="c-name" scope="col"><span class="yhead">${yLabel}</span>${g.fn ? '<span class="perlabel">per fortnight</span>' : ''}<button class="foldbtn" data-fold aria-pressed="${!!st.fold}" title="${foldTitle}" aria-label="${foldTitle}">${st.fold ? '›' : '‹'}</button></th>
     <th class="c-num" scope="col">Amount</th><th class="c-num" scope="col">Total</th>
     <th class="c-diff" scope="col" title="Total take away Amount, and stickers">±</th>${by ? '<th class="c-by" scope="col" title="When the money is needed">By</th>' : ''}
     ${early ? `<th class="c-num c-out" scope="col" title="Brought over, and money put in before ${years[0]}">Before<small>${years[0]}</small></th>` : ''}
-    ${months.map(ym => `<th class="c-m${cls(g, ym)}" scope="col" data-ym="${ym}">${ym.endsWith('-01') && years.length > 1 ? `<span class="ytape">${ym.slice(0, 4)}</span>` : ''}<span class="mn">${monShort(ym)}</span></th>`).join('')}
+    ${months.map(ym => `<th class="c-m${cls(g, ym)}${paidCls(g, ym)}" scope="col" data-ym="${ym}"${paidTitle(g, ym)}>${ym.endsWith('-01') && years.length > 1 ? `<span class="ytape">${ym.slice(0, 4)}</span>` : ''}<span class="mn">${monShort(ym)}</span></th>`).join('')}
     ${late ? `<th class="c-num c-out" scope="col" title="Money already planned for these pots after ${years[years.length - 1]}">After<small>${years[years.length - 1]}</small></th>` : ''}
   </tr></thead>`;
 
   const people = sec === 'j' ? '' : personRows(sec, g) + `<tr class="gap"><td colspan="${g.span}"></td></tr>`;
   const pots = rows.map((r, i) => potRows(r, i, slots, sec, g)).join('');
   const sharedLine = sec === 'j' ? '' : sharedRow(sec, g);
+  const secName = sec === 'j' ? 'Shared pots' : nameOf(sec);
   const body = `<tbody class="blk" data-sec="${sec}" style="--pc:${esc(ownerColor(sec))}">
-      <tr class="sec-h"><th class="c-name" scope="rowgroup"><span class="tape">${esc(sec === 'j' ? 'Shared pots' : nameOf(sec))}</span>${sticker('svg:sparkles', { cls: 'doodle', key: 'sec' + sec, max: 10 })}</th><td colspan="${g.span - 1}"></td></tr>
+      <tr class="sec-h"><th class="c-name" scope="rowgroup" title="${esc(secName)}"><span class="tape"><span class="lf">${esc(secName)}</span><span class="ls">${esc(sec === 'j' ? 'S' : secName[0])}</span></span>${sticker('svg:sparkles', { cls: 'doodle', key: 'sec' + sec, max: 10 })}</th><td colspan="${g.span - 1}"></td></tr>
       ${people}${pots}${sharedLine}
-      <tr class="add"><th class="c-name"><button class="addbtn" data-add="${sec}">＋ Add a pot</button></th><td colspan="${g.span - 1}"></td></tr>
+      <tr class="add"><th class="c-name"><button class="addbtn" data-add="${sec}" title="Add a pot">＋<span class="lf"> Add a pot</span></button></th><td colspan="${g.span - 1}"></td></tr>
     </tbody>`;
 
   // Keep the cell you're in, and where the sheet is scrolled to.
@@ -113,6 +118,13 @@ export function renderGrid(st) {
 
 /** This month, and the first month of a year when two years show side by side. */
 const cls = (g, ym) => (ym === g.now ? ' now' : '') + (g.years.length > 1 && ym.endsWith('-01') && ym > g.first ? ' ys' : '');
+/** This month's circle, once every pot planned for it is ticked paid in Honey Pots (on this tab). */
+const paidCls = (g, ym) => (ym === g.now && g.paid && g.paid.paid ? ' paid' : '');
+function paidTitle(g, ym) {
+  const p = g.paid;
+  if (ym !== g.now || !p || !p.known || !p.planned) return '';
+  return ` title="${esc(p.paid ? 'Paid: every pot this month is ticked in Honey Pots' : `${p.done} of ${p.planned} pots ticked paid in Honey Pots this month`)}"`;
+}
 
 const cellInput = (k, col, v, label, extra = '') => {
   const shown = v == null || (v === 0 && !k.startsWith('t|')) ? '' : num(v);
@@ -129,7 +141,9 @@ function personRows(s, g) {
   const checks = g.months.map(ym => ({ ym, ...M.monthCheck(s, ym) }));
   const sum = f => checks.reduce((t, c) => t + (f(c) || 0), 0);
   const who = nameOf(s);
-  const lead = (label, total, extra = '') => `<th class="c-name" scope="row"><span class="plabel">${label}</span></th><td class="c-num"></td><td class="c-num ro ${extra}">${total}</td><td class="c-diff"></td>${g.by ? '<td class="c-by"></td>' : ''}${g.early ? '<td class="c-num c-out"></td>' : ''}`;
+  // Folded, each label is a sticker: a piggy for Savings, a honey jar for In pots, a coin for Leftover.
+  const STK = { Savings: 'svg:piggy', 'In pots': 'svg:jar', Leftover: 'svg:coin' };
+  const lead = (label, total, extra = '') => `<th class="c-name" scope="row" title="${label}"><span class="plabel"><span class="lf">${label}</span>${sticker(STK[label], { cls: 'tsk lsk', key: 'lbl' + label + s, max: 7 })}</span></th><td class="c-num"></td><td class="c-num ro ${extra}">${total}</td><td class="c-diff"></td>${g.by ? '<td class="c-by"></td>' : ''}${g.early ? '<td class="c-num c-out"></td>' : ''}`;
   const tail = g.late ? '<td class="c-num c-out"></td>' : '';
   const stateOf = c => (c.savings == null ? '' : near(c.left, 0) ? 'ok' : c.left > 0 ? 'under' : 'over');
   const show = v => (g.fn ? perFortnight(v) : v);
@@ -164,7 +178,9 @@ function nameButton(r, g) {
   const showYear = r.py != null && (g.years.length > 1 || r.other || !g.years.includes(r.py));
   const yr = showYear ? `<span class="yr">${esc(label || r.py)}</span>` : label ? `<span class="yr soft">${esc(label)}</span>` : '';
   const k = potSticker(r.pot);
-  return `<button class="pname" data-pot="${esc(r.key)}" title="${esc(r.pot.name)}">${k === 'none' ? '' : sticker(k, { cls: 'tsk', key: r.pot.id, max: 7 })}<span class="pn">${esc(r.pot.name)}</span>${yr}</button>`;
+  // A pot without a sticker shows its first letter when the names are folded.
+  const mark = k === 'none' ? `<span class="pini" aria-hidden="true">${esc((r.pot.name || '?').trim()[0] || '?')}</span>` : sticker(k, { cls: 'tsk', key: r.pot.id, max: 7 });
+  return `<button class="pname" data-pot="${esc(r.key)}" title="${esc(r.pot.name)}">${mark}<span class="pn">${esc(r.pot.name)}</span>${yr}</button>`;
 }
 const APART = '<span class="tag" title="Kept apart: not counted in this person’s In pots">apart</span>';
 
@@ -257,6 +273,7 @@ function commit(inp, { quiet = false } = {}) {
 }
 
 function onClick(e) {
+  if (e.target.closest('[data-fold]')) { on.toggleFold(); return; }
   const p = e.target.closest('[data-pot]');
   if (p) { const r = rowsByKey.get(p.dataset.pot); if (r) on.openPot(r); return; }
   const d = e.target.closest('[data-due]');
