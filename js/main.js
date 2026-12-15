@@ -14,6 +14,11 @@ import { potDialog, newYearDialog, settingsDialog } from './dialogs.js';
 import { esc, closeDialog, dialogOpen } from './ui.js';
 import { sticker } from './stickers.js';
 import { startPaid, onPaid, monthPaid } from './paid.js';
+import { guideDialog } from './guide.js';
+
+/** Out of the example pots, back to the first screen (they only ever lived in this browser). */
+const leaveExamples = () => { store.signOut(); location.reload(); };
+const openGuide = () => guideDialog({ example: store.isExample(), onOwn: leaveExamples });
 
 const topEl = document.getElementById('top');
 const sheetEl = document.getElementById('sheet');
@@ -57,15 +62,30 @@ function topbar() {
     ${seg('per', state.per, [['month', 'Monthly'], ['fortnight', 'Fortnightly']], 'Amounts')}
     ${state.span === 1 && M.yearHasPots(nextY) ? `<button class="chip" data-next aria-pressed="${state.next}" title="Show ${nextY}’s pots on ${state.year}’s sheet too, to save into them early">＋ ${nextY} pots</button>` : ''}
     <span class="spacer"></span>
-    ${CONFIG.mock ? '<span class="mock">test server</span>' : ''}
-    <span class="sync" id="syncDot" data-state="${esc(store.getStatus().state)}" title="Sync: ${esc(store.getStatus().state)}"></span>
+    ${CONFIG.mock && !store.isExample() ? '<span class="mock">test server</span>' : ''}
+    ${store.isExample() ? '' : `<span class="sync" id="syncDot" data-state="${esc(store.getStatus().state)}" title="Sync: ${esc(store.getStatus().state)}"></span>`}
+    <button class="helpbtn" data-help title="How ${esc(APP)} works" aria-label="How ${esc(APP)} works">?</button>
     <button class="themebtn" data-theme title="${isDark() ? 'Day' : 'Night'}" aria-label="Switch to ${isDark() ? 'day' : 'night'}">${sticker(isDark() ? 'svg:sun' : 'svg:moon', { key: 'theme', max: 8 })}</button>
     <button class="duo" data-settings aria-label="You, your partner, the look and sync"><span style="background:${esc(me.color)}">${esc(me.name[0])}</span>${them.here ? `<span style="background:${esc(them.color)}">${esc(them.name[0])}</span>` : ''}</button>`;
 }
 
+/** In the example pots, a strip under the top bar says so, with the way to your own sheet. */
+function exampleBar() {
+  let bar = document.getElementById('exbar');
+  if (!store.isExample()) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'exbar'; sheetEl.parentElement.insertBefore(bar, sheetEl); }
+  bar.innerHTML = `<span>👀 <b>Example pots</b> to try: type in the months, tap a pot’s name. Nothing here is saved.</span>
+    <span class="exbtns"><button class="linkbtn" data-help>How it works</button><button class="btn primary sm" data-own>Start our own sheet</button></span>`;
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#exbar [data-own]')) leaveExamples();
+  else if (e.target.closest('#exbar [data-help]')) openGuide();
+});
+
 function render() {
   try {
     document.documentElement.classList.toggle('fold', state.fold);
+    exampleBar();
     topbar();
     renderGrid(state);
   } catch (e) {
@@ -108,6 +128,7 @@ topEl.addEventListener('click', e => {
   if (t.hasAttribute('data-next')) { state.next = !state.next; setPref('next', state.next); return render(); }
   if (t.hasAttribute('data-theme')) { setPref('theme', isDark() ? 'light' : 'dark'); applyLook(); return render(); }
   if (t.hasAttribute('data-settings')) settingsDialog(ctx);
+  if (t.hasAttribute('data-help')) openGuide();
 });
 mountGrid(sheetEl, {
   openPot: (row, opts = {}) => potDialog({ row, focus: opts.focus }, ctx),
@@ -121,12 +142,14 @@ store.on((doc, source) => schedule(source));
 onPaid(() => schedule('remote'));
 store.onStatus(st => { const d = document.getElementById('syncDot'); if (d) { d.dataset.state = st.state; d.title = 'Sync: ' + st.state; } });
 
-function start() {
+function start(opts = {}) {
   document.getElementById('app').hidden = false;
+  if (opts.example) { state.who = store.me(); state.year = M.nowYear(); state.span = 1; }   // the examples start on "You", this year
   render();
   toThisMonth();
   store.startSync().then(() => render());
   startPaid();
+  if (opts.example) openGuide();   // the quick start, on top of the example pots
 }
 
 if (store.getSession()) start();

@@ -12,6 +12,8 @@ export function person(slot) {
   return { slot, name: f.name?.v || fallback, color: f.color?.v || COLORS[slot === 'a' ? 0 : 1], here: !!f.name };
 }
 export const nameOf = slot => person(slot).name;
+/** "Adri’s", or "Your" for someone called You (the example pots). */
+export const namesOf = slot => { const n = nameOf(slot); return /^you$/i.test(n) ? 'Your' : `${n}’s`; };
 /** You first, then your partner. */
 export const bothSlots = () => [store.me(), store.partner()];
 /** a / b / j (shared) → a name. */

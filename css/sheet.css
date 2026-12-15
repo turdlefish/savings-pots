@@ -17,7 +17,7 @@
   /* The pots' boxes: highlighter pastels, never green (green means done) */
   --c0: #F7B582; --c1: #F0CF64; --c2: #8FC5EA; --c3: #B8A6E6; --c4: #F2A5C2; --c5: #F59E8C; --c6: #A2B3F0; --c7: #D9C29C; --c8: #DDA6DC;
   --fill: 34%; --edge-mix: 16%; --bw: 1.6px; --wmix: 70%;
-  --tint-sv: 22%; --tint-pr: 12%; --tint-pp: 7%;
+  --tint-sv: 22%; --tint-pr: 12%; --tint-pp: 12%;
   --shadow: 0 1px 2px rgba(80, 60, 40, .12), 0 4px 14px rgba(80, 60, 40, .08);
   --stk-shadow: rgba(90, 60, 80, .3);
   --name-w: calc(var(--u) * 14); --num-w: calc(var(--u) * 5); --m-w: calc(var(--u) * 4);
@@ -36,7 +36,7 @@
   --done: #95E2B7; --donewash: 7%; --hl: 40%;
   --c0: #FFC39C; --c1: #FFE18F; --c2: #A3D6F7; --c3: #CDBDF8; --c4: #FFB8D2; --c5: #FFADA0; --c6: #B9C6FA; --c7: #EAD7B5; --c8: #ECBDEC;
   --fill: 22%; --edge-mix: 0%; --wmix: 60%;
-  --tint-sv: 17%; --tint-pr: 10%; --tint-pp: 10%;
+  --tint-sv: 17%; --tint-pr: 10%; --tint-pp: 14%;
   --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .28);
   --stk-shadow: rgba(0, 0, 0, .5);
   color-scheme: dark;
@@ -52,7 +52,7 @@
     --done: #95E2B7; --donewash: 7%; --hl: 40%;
     --c0: #FFC39C; --c1: #FFE18F; --c2: #A3D6F7; --c3: #CDBDF8; --c4: #FFB8D2; --c5: #FFADA0; --c6: #B9C6FA; --c7: #EAD7B5; --c8: #ECBDEC;
     --fill: 22%; --edge-mix: 0%; --wmix: 60%;
-    --tint-sv: 17%; --tint-pr: 10%; --tint-pp: 10%;
+    --tint-sv: 17%; --tint-pr: 10%; --tint-pp: 14%;
     --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 6px 18px rgba(0, 0, 0, .28);
     --stk-shadow: rgba(0, 0, 0, .5);
     color-scheme: dark;
@@ -236,21 +236,22 @@ col.w-m { width: var(--m-w); }
 .yr.soft { border-color: transparent; padding-left: 0; }
 .tag { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid var(--line2); padding: 0 6px; border-radius: 999px; }
 
-/* Shared: each person's row in their colour, with a coloured edge and their name */
+/* Shared: each person's row is in their colour — its boxes (grid.js), their name on washi tape, a thick edge and a wash */
 .grid tr.pot.pp { --tint: color-mix(in srgb, var(--pp) var(--tint-pp), transparent); }
-.grid tr.pot.pp:hover { --tint: color-mix(in srgb, var(--pp) calc(var(--tint-pp) + 9%), transparent); }
+.grid tr.pot.pp:hover { --tint: color-mix(in srgb, var(--pp) calc(var(--tint-pp) + 8%), transparent); }
 .grid tr.pot.pp.reached { --tint: color-mix(in srgb, var(--done) var(--donewash), transparent); }
-.grid tr.pp th.c-name { box-shadow: inset 5px 0 0 var(--pp), inset -1.5px 0 0 var(--grid2); }
+.grid tr.pp th.c-name { box-shadow: inset 7px 0 0 var(--pp), inset -1.5px 0 0 var(--grid2); }
 .grid tr.pp.p1 > td { background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px); background-size: 100% 1.5px; background-repeat: no-repeat; }
 .grid tr.pp.p1 > th.c-name {
   background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px), linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: 100% 1.5px, auto, var(--u) var(--u), var(--u) var(--u); background-repeat: no-repeat, repeat, repeat, repeat;
 }
-.pill {
-  margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; color: var(--ink);
-  background: var(--surface); border: 1.5px solid var(--wc); padding: 1px 9px 1px 7px; border-radius: 999px;
+.pill {   /* whose row it is: their name on a bit of washi tape in their colour */
+  margin-left: auto; flex: none; display: inline-block; font: 700 12.5px/1 var(--round); color: var(--onpastel); white-space: nowrap;
+  padding: 5px 11px 4px 10px; transform: rotate(-2deg);
+  background: radial-gradient(circle, rgba(255, 255, 255, .5) 1px, transparent 1.5px) 0 0 / 6px 6px, color-mix(in srgb, var(--wc) 85%, transparent);
+  clip-path: polygon(3px 0, calc(100% - 2px) 0, 100% 30%, calc(100% - 3px) 55%, 100% 80%, calc(100% - 2px) 100%, 2px 100%, 0 75%, 3px 50%, 0 22%);
 }
-.pill::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--wc); }
 .grid tr.sharedline { --tint: color-mix(in srgb, #F2B33D 12%, transparent); }
 .grid tr.sharedline td { color: var(--muted); }
 
@@ -507,6 +508,30 @@ button.due.over { background: var(--over-bg); }
   box-shadow: 0 0 0 1.5px var(--paper2), 0 1px 3px rgba(0, 0, 0, .2);
 }
 
+/* ── ? at the top, and the guide it opens ── */
+.helpbtn { border: 0; background: var(--chip); color: var(--ink); width: 38px; height: 38px; border-radius: 50%; cursor: pointer; flex: none; font: 400 20px/1 var(--hand); padding: 0 0 2px; }
+.helpbtn:hover { background: var(--hover); }
+.glead { font-size: 14.5px; line-height: 1.45; margin: -6px 0 12px !important; }
+.gtoc { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+.gtoc button { border: 1px solid var(--line2); background: var(--surface); color: var(--muted); border-radius: 999px; padding: 4px 10px; font: 700 12.5px/1.2 var(--round); cursor: pointer; }
+.gtoc button:hover { color: var(--ink); border-color: var(--faint); }
+.gsec { padding: 14px 0 6px; border-top: 1px dashed var(--line2); scroll-margin-top: 8px; }
+.gsec h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font: 400 18px/1.2 var(--hand); }
+.gsk { width: 30px; height: 30px; }
+.gsec ul, .gsec ol { margin: 0 0 6px; padding-left: 22px; }
+.gsec li { margin: 5px 0; font-size: 14px; line-height: 1.45; }
+.gsec ol li::marker { font: 400 15px var(--hand); color: var(--circle); }
+.gsec p { font-size: 14px; line-height: 1.45; margin: 0 0 8px; }
+.gsite { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* ── The example pots: a strip under the top bar, and the way in on the first screen ── */
+#exbar {
+  display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; justify-content: space-between; padding: 8px 16px; font-size: 13.5px;
+  background: color-mix(in srgb, var(--c1) 30%, var(--paper2)); box-shadow: inset 0 -1px 0 var(--grid2); position: relative; z-index: 9;
+}
+.exbtns { display: flex; align-items: center; gap: 12px; }
+.obtry { display: grid; gap: 8px; justify-items: center; padding-top: 8px; margin-top: 4px; border-top: 1px dashed var(--line2); }
+
 /* ── Phones ── */
 @media (max-width: 700px) {
   :root { --u: 16px; --name-w: calc(var(--u) * 9); }
@@ -522,7 +547,7 @@ button.due.over { background: var(--over-bg); }
   .tape { font-size: 16px; padding: 8px 16px 6px 14px; }
   .yhead { font-size: 18px; }
   .mn { font-size: 18px; }
-  .pill { font-size: 11px; padding: 1px 7px 1px 5px; }
+  .pill { font-size: 11px; padding: 4px 9px 3px 8px; }
   #dlg { align-items: flex-end; padding: 0; }
   .dialog, .dialog.wide { width: 100%; border-radius: 18px 18px 0 0; max-height: 90dvh; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }

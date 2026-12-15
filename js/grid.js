@@ -8,7 +8,7 @@
 
 import * as M from './model.js';
 import * as store from './store.js';
-import { ownerColor, nameOf, person } from './people.js';
+import { ownerColor, nameOf, namesOf, person } from './people.js';
 import { esc, num, parseMoney, monShort, ymLabel, money, toast, near, r2 } from './ui.js';
 import { potSticker, sticker, doneSticker, cheerSticker } from './stickers.js';
 
@@ -152,7 +152,7 @@ function personRows(s, g) {
   const yearLeft = sum(c => c.left);
   const savingsCells = checks.map(c => (g.fn
     ? `<td class="c-m ro fnc${cls(g, c.ym)}${c.own ? '' : ' inh'}">${c.savings == null ? '' : num(perFortnight(c.savings))}</td>`
-    : `<td class="c-m${cls(g, c.ym)}">${cellInput(`t|${s}|${c.ym}`, c.ym, c.savings, `${who}’s savings, ${ymLabel(c.ym)}`, c.own ? '' : 'inh')}</td>`)).join('');
+    : `<td class="c-m${cls(g, c.ym)}">${cellInput(`t|${s}|${c.ym}`, c.ym, c.savings, `${namesOf(s)} savings, ${ymLabel(c.ym)}`, c.own ? '' : 'inh')}</td>`)).join('');
   return `<tr class="pr sv">${lead('Savings', num(sum(c => c.savings)))}${savingsCells}${tail}</tr>
     <tr class="pr ro-row">${lead('In pots', num(sum(c => c.inPots)))}${checks.map(c =>
       `<td class="c-m ro${cls(g, c.ym)}">${c.inPots ? num(show(c.inPots)) : ''}</td>`).join('')}${tail}</tr>
@@ -165,7 +165,7 @@ function sharedRow(s, g) {
   if (!M.allPots().some(p => p.owner === 'j')) return '';
   const vals = g.months.map(ym => M.monthCheck(s, ym).shared), total = vals.reduce((t, v) => t + v, 0);
   return `<tr class="pot sharedline">
-    <th class="c-name" scope="row"><div class="nm"><button class="pname" data-goshared title="See the shared pots">${sticker('svg:heart', { cls: 'tsk', key: 'shared' + s, max: 7 })}<span class="pn">Shared pots</span><span class="tag">${esc(nameOf(s))}’s part</span></button></div></th>
+    <th class="c-name" scope="row"><div class="nm"><button class="pname" data-goshared title="See the shared pots">${sticker('svg:heart', { cls: 'tsk', key: 'shared' + s, max: 7 })}<span class="pn">Shared pots</span><span class="tag">${esc(namesOf(s))} part</span></button></div></th>
     <td class="c-num"></td><td class="c-num ro">${total ? num(total) : ''}</td><td class="c-diff"></td>${g.by ? '<td class="c-by"></td>' : ''}${g.early ? '<td class="c-num c-out"></td>' : ''}
     ${g.months.map((ym, i) => `<td class="c-m ro${cls(g, ym)}">${vals[i] ? num(g.fn ? perFortnight(vals[i]) : vals[i]) : ''}</td>`).join('')}
     ${g.late ? '<td class="c-num c-out"></td>' : ''}
@@ -231,7 +231,9 @@ function potRows(r, i, slots, sec, g) {
     const before = near(f.earlier, 0) ? '' : `<span class="v">${num(f.earlier)}</span>`, after = near(f.later, 0) ? '' : `<span class="v">${num(f.later)}</span>`;
     const rowCls = `pot z${i % 2}${shared ? ` pp ${first ? 'p1' : 'p2'}` : ''}${r.other ? ' other' : ''}${p.reached ? ' reached' : ''}`;
     const c = g.colour.get(r.pot.id) ?? i;
-    return `<tr class="${rowCls}" style="--bc:var(--c${c % 9});--pat:var(--pat${c % 3})${shared ? `;--pp:${esc(person(s).color)}` : ''}">
+    // On Shared each row's boxes are in that person's colour, so whose row it is shows across the months too.
+    const bc = shared ? esc(person(s).color) : `var(--c${c % 9})`;
+    return `<tr class="${rowCls}" style="--bc:${bc};--pat:var(--pat${c % 3})${shared ? `;--pp:${esc(person(s).color)}` : ''}">
       <th class="c-name" scope="row"><div class="nm">${first ? nameButton(r, g) : ''}${apart}${whose}</div></th>
       <td class="c-num">${cellInput(`a|${r.key}|${s}`, 'amt', f.target, `${label} amount`)}</td>
       <td class="c-num ro${outside ? ' outside' : ''}"${outside ? ` title="${esc('Counts ' + outside + ' too')}"` : ''}>${f.total ? num(f.total) : ''}</td>

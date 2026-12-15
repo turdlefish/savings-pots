@@ -228,9 +228,10 @@ export async function settingsDialog(ctx) {
     <div class="field"><span>Your name</span><input id="sd-name" value="${esc(me.here ? me.name : '')}" placeholder="Your name"></div>
     <div class="field"><span>Your colour</span><div class="swatches">${COLORS.map(c => `<button type="button" class="sw" data-color="${c}" style="--c:${c}" aria-pressed="${c === me.color}" aria-label="Colour ${c}"></button>`).join('')}</div></div>
     <div class="field"><span>Your partner</span><div class="muted">${them.here ? esc(them.name) : 'Hasn’t joined yet'}</div></div>
-    ${canSync() ? `<div class="field"><span>Space code</span><div class="coderow"><code>${esc(sp)}</code><button type="button" class="btn ghost sm" data-copy>Copy</button></div>
+    ${canSync() && !store.isExample() ? `<div class="field"><span>Space code</span><div class="coderow"><code>${esc(sp)}</code><button type="button" class="btn ghost sm" data-copy>Copy</button></div>
       <small class="hint">Your partner joins with this code (the same one as your other apps).</small></div>` : ''}
-    <div class="field"><span>Sync</span><div class="coderow"><span class="muted">${esc(syncText)}${CONFIG.mock ? ' · test server' : ''}</span>${canSync() ? '<button type="button" class="btn ghost sm" data-sync>Sync now</button>' : ''}</div></div>
+    ${store.isExample() ? '<div class="field"><span>Example pots</span><div class="muted">Only in this browser: nothing is saved or sent anywhere.</div></div>'
+      : `<div class="field"><span>Sync</span><div class="coderow"><span class="muted">${esc(syncText)}${CONFIG.mock ? ' · test server' : ''}</span>${canSync() ? '<button type="button" class="btn ghost sm" data-sync>Sync now</button>' : ''}</div></div>`}
     <div class="field"><span>Look</span>${seg('theme', [['auto', 'Same as this device'], ['light', 'Day'], ['dark', 'Night']], pref('theme', 'auto'))}</div>
     <div class="field"><span>Palette</span><div class="pal-grid" id="sd-pals">${PALETTES.map(p => paletteCard(p, p.id === currentPalette().id)).join('')}</div></div>
     <div class="field"><span>Paper</span>${seg('paper', PAPERS, currentPaper())}</div>
@@ -241,9 +242,9 @@ export async function settingsDialog(ctx) {
         : k === 'mix' ? `<span class="mixprev">${sticker('svg:check', { cls: 'ssk', key: 'm1', max: 8 })}${sticker('word:butter:yay!', { cls: 'ssk', key: 'm2', max: 8 })}</span>` : sticker(k, { cls: 'ssk', key: k, max: 6 })}<small>${esc(l)}</small></button>`).join('')}</div></div>
     <label class="check"><input type="checkbox" id="sd-cheer" ${pref('cheer', true) !== false ? 'checked' : ''}> Encouraging stickers <small class="hint">on pots whose months add up, until they’re done</small></label>
     <div class="morebtns">
-      ${seed ? '<button type="button" class="btn ghost" data-import>📥 Bring in the spreadsheet</button>' : ''}
-      <button type="button" class="btn ghost warn" data-delyear>Delete ${ctx.year}…</button>
-      <button type="button" class="btn ghost" data-signout>Sign out of this browser…</button>
+      ${seed && !store.isExample() ? '<button type="button" class="btn ghost" data-import>📥 Bring in the spreadsheet</button>' : ''}
+      ${store.isExample() ? '' : `<button type="button" class="btn ghost warn" data-delyear>Delete ${ctx.year}…</button>`}
+      <button type="button" class="btn ghost" data-signout>${store.isExample() ? 'Leave the examples' : 'Sign out of this browser…'}</button>
     </div>
     <div class="btns"><small class="hint">Version ${esc(VERSION)}</small><span class="grow"></span><button class="btn primary" data-done>Done</button></div>`);
   el.querySelector('#sd-cheer').addEventListener('change', e => { setPref('cheer', e.target.checked); ctx.setLook({ cheer: e.target.checked }); });
@@ -286,6 +287,7 @@ export async function settingsDialog(ctx) {
     if (e.target.closest('[data-import]')) { closeDialog(); importSheet(ctx); return; }
     if (e.target.closest('[data-delyear]')) { closeDialog(); deleteYearDialog(ctx); return; }
     if (e.target.closest('[data-signout]')) {
+      if (store.isExample()) { store.signOut(); location.reload(); return; }   // the examples were only ever here
       const ok = await confirmDialog({ title: 'Sign out of this browser?', text: canSync() ? 'Your pots stay in your space. You can join again with the space code.' : 'Everything here is only on this device, so it would all go.', yes: 'Sign out', danger: true });
       if (ok) { store.signOut(); location.reload(); }
       return;

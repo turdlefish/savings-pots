@@ -37,7 +37,11 @@ let seen = lsGet(SEEN_KEY) || {};
 let cursor = lsGet(CURSOR_KEY) || {};
 const listeners = new Set();
 const statusListeners = new Set();
-let status = { state: canSync() ? 'idle' : 'local', at: 0, pending: dirty.size };
+/** The example pots (from the first screen) only ever live in this browser. */
+export const isExample = () => !!(session && session.example);
+/** Whether to talk to the database: it's live (or the dev server's pretend one), and this isn't the examples. */
+const online = () => canSync() && !isExample();
+let status = { state: online() ? 'idle' : 'local', at: 0, pending: dirty.size };
 let flushTimer = null, pollTimer = null, flushing = null, pulling = null;
 let lastFull = 0, lastPull = 0;
 
@@ -56,6 +60,21 @@ export function signOut() {
   } catch (e) {}
   session = null; dirty = new Set(); seen = {}; cursor = {};
   stopSync();
+}
+
+/**
+ * Opens the example pots: a pretend space here only, never sent anywhere. docs: { '<slot>:<doc>': { field: value } }
+ * (examples.js). Anything left from before in this browser (an old example) goes first.
+ */
+export function startExample(docs) {
+  signOut();
+  setSession({ space: 'example', slot: 'a', example: true, joined: Date.now() });
+  const t = Date.now();
+  for (const [key, fields] of Object.entries(docs)) {
+    const [slot, doc] = key.split(':');
+    lsSet(DOC(full(keyFor(slot, doc))), { t, d: { fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, { v, t, by: slot }])) } });
+  }
+  setStatus('local');
 }
 
 export const me = () => session.slot;
@@ -178,7 +197,7 @@ async function fetchDocs(fks, space) {
  * [{ key, updated_at }] with stampsOnly, else [{ key, updated_at, entry }]. null when it can't look.
  */
 export async function readOther(fks, { stampsOnly = false } = {}) {
-  if (!session || !canSync() || navigator.onLine === false || !fks.length) return null;
+  if (!session || !online() || navigator.onLine === false || !fks.length) return null;
   if (stampsOnly) return await api('?select=key,updated_at&key=' + encodeURIComponent(inList(fks))) || [];
   return fetchDocs(fks);
 }
@@ -200,7 +219,7 @@ export function pull({ full: all = false } = {}) {
 
 async function doPull(all) {
   if (!session) return false;
-  if (!canSync()) { setStatus('local'); return false; }
+  if (!online()) { setStatus('local'); return false; }
   if (navigator.onLine === false) { setStatus('offline'); return false; }
   lastPull = Date.now();
   try {
@@ -243,13 +262,13 @@ async function doPull(all) {
 
 function scheduleFlush(ms = 700) {
   clearTimeout(flushTimer);
-  if (!canSync()) { setStatus('local'); return; }
+  if (!online()) { setStatus('local'); return; }
   flushTimer = setTimeout(() => flush(), ms);
   setStatus('saving');
 }
 
 export async function flush({ keepalive = false } = {}) {
-  if (!session || !dirty.size || !canSync()) return true;
+  if (!session || !dirty.size || !online()) return true;
   if (flushing) return flushing;
   if (navigator.onLine === false) { setStatus('offline'); return false; }
   const batch = [...dirty].map(fk => ({ fk, entry: lsGet(DOC(fk)) })).filter(x => x.entry);
@@ -290,7 +309,7 @@ export async function flush({ keepalive = false } = {}) {
 
 export function startSync() {
   stopSync();
-  if (!canSync()) { setStatus('local'); return Promise.resolve(false); }
+  if (!online()) { setStatus('local'); return Promise.resolve(false); }
   const first = pull({ full: true });
   first.then(() => flush());
   pollTimer = setInterval(() => {
