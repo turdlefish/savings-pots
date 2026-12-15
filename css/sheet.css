@@ -363,6 +363,10 @@ button.due.over { background: var(--over-bg); }
 .dialog h3 { margin: 0 0 16px; font: 400 20px/1.2 var(--hand); }
 .dialog h3.dh { display: flex; align-items: center; gap: 12px; }
 .dupbtn { margin-left: auto; flex: none; font-family: var(--round); padding: 4px 2px; }
+.dupto { display: grid; gap: 7px; margin: -6px 0 14px; padding: 10px 12px 9px; border-radius: 12px; background: var(--chip); }
+.dupl { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.dupyears { display: flex; flex-wrap: wrap; gap: 6px; }
+.dupyears .chip { background: var(--surface); }
 .dialog p { margin: 0 0 12px; }
 .muted { color: var(--muted); }
 .small { font-size: 13px; }

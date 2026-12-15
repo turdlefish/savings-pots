@@ -33,6 +33,12 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
   let kind = isNew ? 'year' : pot.type;
   const title = isNew ? 'New pot' : `${pot.name}${row.py != null ? ` ${py?.label || row.py}` : ''}`;
   const otherYears = row && row.py != null ? M.dataYears().filter(yy => yy !== row.py && M.potYear(pot.id, yy)) : [];
+  // Duplicate to a year: the year tabs and the one after. Its own year (a yearly pot's, else the one on screen) makes a copy just below.
+  const ownYear = row ? (row.py ?? y) : y;
+  const tabs = M.yearTabs(), dupYears = [...tabs, Math.max(...tabs) + 1];
+  const dupHint = !row ? '' : row.py != null
+    ? `${ownYear}: a copy just below. Another year: ${pot.name} in that year, with its months moved along (a copy if it’s there already).`
+    : `${ownYear}: a copy just below. Another year: a copy that starts that many years later.`;
 
   const amountsHtml = () => (who === 'j' ? [store.me(), store.partner()] : [who]).map(s =>
     `<label class="amt"><span>${who === 'j' ? esc(nameOf(s)) : 'Amount'}</span><input data-amt="${s}" inputmode="decimal" autocomplete="off" placeholder="0" value="${target[s] != null ? num(target[s]) : ''}"></label>`).join('');
@@ -51,7 +57,11 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
     return k === 'none' ? '<span class="muted small">No sticker</span>' : sticker(k, { cls: 'tsk big', key: pot?.id || 'new', max: 6 });
   };
 
-  const el = openDialog(`<h3 class="dh">${esc(title)}${isNew ? '' : '<button type="button" class="linkbtn dupbtn" data-dup title="A copy of this pot just below it, with its Amount and months">⧉ Duplicate</button>'}</h3>
+  const el = openDialog(`<h3 class="dh">${esc(title)}${isNew ? '' : '<button type="button" class="linkbtn dupbtn" data-dup aria-expanded="false" title="A copy just below, or this pot in another year, with its Amount and months">⧉ Duplicate</button>'}</h3>
+    ${isNew ? '' : `<div class="dupto" id="pf-dupto" hidden>
+      <span class="dupl">Duplicate to</span>
+      <div class="dupyears">${dupYears.map(yy => `<button type="button" class="chip" data-dupyear="${yy}" aria-pressed="${yy === ownYear}">${yy}${row.py != null && yy !== ownYear && M.potYear(pot.id, yy) ? ' · copy' : ''}</button>`).join('')}</div>
+      <small class="hint">${esc(dupHint)}</small></div>`}
     <form id="pf" autocomplete="off">
       <label class="field"><span>Name</span><input id="pf-name" value="${esc(pot?.name || '')}" placeholder="e.g. Car insurance" ${!focus || focus === 'name' ? 'autofocus' : ''}></label>
       <div class="field"><span>Sticker</span>
@@ -121,12 +131,23 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
       return;
     }
     if (e.target.closest('[data-cancel]')) return closeDialog();
-    if (e.target.closest('[data-dup]')) {   // the copy goes just below, then opens so it can be renamed straight away
-      const made = M.duplicateRow(row, { sticker: pot.sticker || potSticker(pot) });
+    const dupBtn = e.target.closest('[data-dup]');
+    if (dupBtn) {   // shows (or hides) the years to duplicate to
+      const p = el.querySelector('#pf-dupto');
+      p.hidden = !p.hidden; dupBtn.setAttribute('aria-expanded', String(!p.hidden));
+      return;
+    }
+    const dy = e.target.closest('[data-dupyear]');
+    if (dy) {
+      const to = +dy.dataset.dupyear;
+      const made = M.duplicateRow(row, { sticker: pot.sticker || potSticker(pot), to, from: ownYear });
       closeDialog();
-      toast(`Duplicated ${pot.name}`, { label: 'Undo', run: () => M.restore(made.undo) });
-      const copy = M.rowFromKey(made.key);
-      if (copy) setTimeout(() => potDialog({ row: copy, focus: 'name' }, ctx), 0);
+      const said = !made.copy ? `${pot.name} ${to} added, with its months`
+        : to === ownYear ? `Duplicated ${pot.name}` : `Duplicated ${pot.name} into ${to}`;
+      toast(said, { label: 'Undo', run: () => M.restore(made.undo) });
+      if (to !== ownYear && to !== ctx.year) ctx.setYear(to);   // go and see it there
+      // A new pot opens so it can be renamed straight away (the same pot in another year needs no new name).
+      if (made.copy) { const copy = M.rowFromKey(made.key); if (copy) setTimeout(() => potDialog({ row: copy, focus: 'name' }, ctx), 0); }
       return;
     }
     if (e.target.closest('[data-remove]')) {

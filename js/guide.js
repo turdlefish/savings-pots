@@ -32,7 +32,7 @@ const SECTIONS = [
   { id: 'pots', stk: 'svg:piggy', title: 'Pots', items: [
     '<b>Each year</b> pots (Health 2026) get a new Amount every year. <b>Ongoing</b> pots (a house deposit) keep one Amount until it’s reached.',
     'Tap a pot’s name to rename it, change its sticker or Amount, say when the money is <b>needed by</b>, or keep it <b>apart</b> (its own account).',
-    '<b>⧉ Duplicate</b> makes a copy just below, with its months. Removing or deleting a pot has Undo straight after.',
+    '<b>⧉ Duplicate</b> makes a copy just below, or puts the pot into another year, with its months moved along. Removing or deleting a pot has Undo straight after.',
     'On <b>Shared</b>, each pot has a row for each of you, in your own colour: your name on washi tape, and your boxes in your colour.',
   ] },
   { id: 'years', stk: 'svg:star', title: 'Years and views', items: [
