@@ -39,7 +39,8 @@ const state = {
 };
 
 applyLook();
-matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { applyLook(); render(); });
+// Day/night following the phone or computer: redraw the sheet once there is one (not on the first screen).
+matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { applyLook(); if (store.getSession()) render(); });
 
 const ctx = {
   get year() { return state.year; },
