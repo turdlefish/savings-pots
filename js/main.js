@@ -100,8 +100,9 @@ function toThisMonth() {
   if (state.year !== M.nowYear() || window.innerWidth >= 900) return;
   const th = sheetEl.querySelector('thead th.now'), name = sheetEl.querySelector('thead th.c-name');
   if (!th || !name) return;
-  const room = sheetEl.clientWidth - name.offsetWidth;
-  if (th.offsetLeft + th.offsetWidth > sheetEl.scrollLeft + sheetEl.clientWidth) sheetEl.scrollLeft = Math.max(0, th.offsetLeft - name.offsetWidth - room / 3);
+  const left = parseFloat(sheetEl.style.getPropertyValue('--frozen-w')) || name.offsetWidth;   // the names (and the figures, when they stay put)
+  const room = sheetEl.clientWidth - left;
+  if (th.offsetLeft + th.offsetWidth > sheetEl.scrollLeft + sheetEl.clientWidth) sheetEl.scrollLeft = Math.max(0, th.offsetLeft - left - room / 3);
 }
 
 // Redraw at most once a frame. Your partner's changes wait while you're typing in a cell or in a pop-up.
@@ -166,6 +167,34 @@ function start(opts = {}) {
   startPaid();
   if (opts.example) openGuide();   // the quick start, on top of the example pots
 }
+
+// On a computer, two fingers spreading on the touchpad zoom the whole tab in (a pinch, not the browser's zoom, so
+// there's no zoom sign by the address): everything gets bigger and scrolling sideways moves the whole page, so the
+// names and figures no longer stay put. A page can't undo that itself, so while it lasts a note says how (as in
+// Honey Pots). Not on a phone or tablet, where pinching is normal.
+function watchPinchZoom() {
+  const vv = window.visualViewport;
+  if (!vv || !window.matchMedia('(pointer: fine)').matches) return;
+  const keys = /Mac/i.test(navigator.platform || '') ? '⌘ 0' : 'Ctrl + 0';
+  const note = document.createElement('div');
+  note.className = 'zoomnote'; note.hidden = true; note.setAttribute('role', 'status');
+  note.innerHTML = `<span>🔍 Zoomed in · <b>${keys}</b> fits the window</span><button type="button" aria-label="Hide this note">✕</button>`;
+  document.body.appendChild(note);
+  let shut = false;
+  note.querySelector('button').onclick = () => { shut = true; place(); };
+  function place() {
+    const zoomed = vv.scale > 1.01;
+    if (!zoomed) shut = false;                     // zoom in again later and it comes back
+    note.hidden = !zoomed || shut;
+    if (note.hidden) return;
+    // Fixed things stay on the unzoomed page, so move it to the bottom middle of the part you can see, at its usual size.
+    note.style.transform = `translate(${vv.offsetLeft + vv.width / 2}px, ${vv.offsetTop + vv.height - 18 / vv.scale}px) scale(${1 / vv.scale}) translate(-50%, -100%)`;
+  }
+  vv.addEventListener('resize', place);
+  vv.addEventListener('scroll', place);
+  place();
+}
+watchPinchZoom();
 
 if (store.getSession()) start();
 else runOnboarding(start);

@@ -132,15 +132,17 @@ function measure() {
   frozenRows(t);
 }
 /**
- * Where Amount, Total, ± (and By) stay put when the months scroll across: right after the names, as wide as they
- * really are (the names column grows to fit the longest name, so it can be wider than it's set to be).
+ * Scrolling across, Amount, Total and ± stay put right after the names, where they really are (a column grows to fit
+ * what's in it, like the names column with a long name, so it can be wider than it's set to be). When there's room:
+ * not when the names and those three would take up most of the width (a phone, unless the names are folded).
  */
 function frozenAt(t) {
-  const by = !!t.querySelector('col.w-by');
-  const w = [...t.querySelectorAll('col')].slice(0, by ? 5 : 4).map(c => parseFloat(getComputedStyle(c).width) || 0);
+  const w = [...t.querySelectorAll('col')].slice(0, 4).map(c => parseFloat(getComputedStyle(c).width) || 0);
   let x = w[0];
-  [['--f-amt', 1], ['--f-tot', 2], ['--f-diff', 3], ['--f-by', 4]].forEach(([k, i]) => { if (i < w.length) { t.style.setProperty(k, x + 'px'); x += w[i]; } });
-  host.style.setProperty('--frozen-w', x + 'px');
+  [['--f-amt', 1], ['--f-tot', 2], ['--f-diff', 3]].forEach(([k, i]) => { t.style.setProperty(k, x + 'px'); x += w[i]; });
+  const on = x > 0 && x <= host.clientWidth * 2 / 3;
+  t.classList.toggle('fcon', on);
+  host.style.setProperty('--frozen-w', (on ? x : w[0]) + 'px');
 }
 /**
  * Scrolling down, each person's Savings, In pots and Leftover, and the dotted line under them, stay put under the

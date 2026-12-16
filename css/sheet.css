@@ -20,7 +20,7 @@
   --tint-sv: 22%; --tint-pr: 12%; --tint-pp: 12%;
   --shadow: 0 1px 2px rgba(80, 60, 40, .12), 0 4px 14px rgba(80, 60, 40, .08);
   --stk-shadow: rgba(90, 60, 80, .3);
-  --name-w: calc(var(--u) * 14); --num-w: calc(var(--u) * 5); --m-w: calc(var(--u) * 4);
+  --name-w: calc(var(--u) * 14); --num-w: calc(var(--u) * 3); --m-w: calc(var(--u) * 4);
   --hand: 'Hachi Maru Pop', 'Segoe Print', 'Comic Sans MS', cursive;
   --marker: 'Gaegu', 'Segoe Print', 'Comic Sans MS', cursive;
   --round: 'Zen Maru Gothic', 'Nunito', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -121,7 +121,7 @@ button { font: inherit; color: inherit; }
 .duo span + span { margin-left: -9px; }
 
 #sheet {
-  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 56px; scroll-padding: var(--frozen-h, calc(var(--u) * 3)) 0 0 var(--name-w);
+  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 56px; scroll-padding: var(--frozen-h, calc(var(--u) * 3)) 0 0 var(--frozen-w, var(--name-w));
   background-color: var(--bg);
   background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: var(--u) var(--u); background-attachment: local;
@@ -133,18 +133,21 @@ table.grid { border-collapse: separate; border-spacing: 0; table-layout: fixed; 
 col.w-name { width: var(--name-w); }
 col.w-num { width: var(--num-w); }
 col.w-out { width: calc(var(--u) * 6); }
-col.w-diff { width: calc(var(--u) * 6); }
+col.w-diff { width: calc(var(--u) * 3); }
 col.w-by { width: calc(var(--u) * 4); }
 col.w-m { width: var(--m-w); }
 
 .grid tr { background: var(--tint, transparent); }
 .grid th, .grid td { padding: 0; height: calc(var(--u) * 2); white-space: nowrap; font-weight: 500; }
-.grid .c-num, .grid .c-m, .grid .c-diff { text-align: right; }
+.grid .c-num, .grid .c-m { text-align: right; }
+.grid .c-diff { text-align: center; }
 .grid.bx .c-m { text-align: center; }
 .grid td.ro, .grid td.c-diff { padding: 0 9px; }
 .grid td.c-m.ro { padding: 0 6px; }
 .grid .c-by { text-align: center; }
-.grid td.c-by, .grid.noby td.c-diff { box-shadow: inset -1.5px 0 0 var(--grid2); }
+/* Amount, Total and ±: just wide enough for what's in them, with a line after ± (the edge of what stays put) */
+.grid td.c-tot, .grid td.c-amt input { padding: 0 4px 0 1px; }
+.grid td.c-diff { padding: 0 1px; box-shadow: inset -1.5px 0 0 var(--grid2); }
 .grid td.c-out { color: var(--muted); box-shadow: inset -1.5px 0 0 var(--grid2); position: relative; }
 .grid td.ys { background-image: repeating-linear-gradient(to bottom, var(--grid2) 0 6px, transparent 6px 10px); background-size: 2px 100%; background-repeat: no-repeat; }
 .grid td.now { box-shadow: inset 0 0 0 100px var(--nowtint); }
@@ -164,6 +167,8 @@ col.w-m { width: var(--m-w); }
 .grid thead th small { display: block; font-size: 11px; font-weight: 700; color: var(--faint); line-height: 1.1; }
 .grid thead th.c-name { left: 0; z-index: 6; text-align: left; padding-left: 16px; box-shadow: inset 0 -2px 0 var(--grid2), inset -1.5px 0 0 var(--grid2); }
 .grid thead th.c-by, .grid thead th.c-diff, .grid thead th.c-m { text-align: center; }
+.grid thead th.c-amt, .grid thead th.c-tot { padding: 0 4px 10px 0; }
+.grid thead th.c-diff { padding: 0 1px 10px; box-shadow: inset 0 -2px 0 var(--grid2), inset -1.5px 0 0 var(--grid2); }
 .grid thead th.ys { box-shadow: inset 2px 0 0 var(--grid2), inset 0 -2px 0 var(--grid2); }
 .yhead { font: 400 21px/1 var(--hand); }
 .perlabel { margin-left: 8px; font: 700 12px/1 var(--round); color: var(--onpastel); background: var(--c2); padding: 4px 9px 3px; border-radius: 999px; vertical-align: 3px; }
@@ -276,7 +281,10 @@ col.w-m { width: var(--m-w); }
 .more { color: var(--muted); }
 .grid td.outside { text-decoration: underline dotted var(--faint); text-underline-offset: 4px; cursor: help; }
 .grid td.c-diff { font-weight: 700; }
-.grid td.c-diff.stuck { text-align: center; padding: 0 2px; overflow: visible; }
+.grid td.c-diff.stuck { overflow: visible; }
+/* ± is 3 squares wide, so its stickers are smaller to fit, in the middle (long encouraging words go on two lines) */
+.grid td.c-diff .stk-word { font-size: calc(var(--u) * .72); padding: .3em .5em .24em; white-space: normal; max-width: calc(var(--u) * 3 - 3px); line-height: 1.05; text-align: center; }
+.grid td.c-diff .ssk.k-svg, .grid td.c-diff .ssk.k-emoji { width: 28px; height: 28px; }
 
 /* Needed by: the month on the right of the figures, and a little flag on that month */
 button.due { border: 0; cursor: pointer; font-size: 12.5px; font-weight: 700; padding: 4px 8px 3px; border-radius: 999px; white-space: nowrap; }
@@ -479,36 +487,41 @@ button.due.over { background: var(--over-bg); }
 .ypick .ys { display: none; }
 @media (max-width: 700px) { .ypick .yl { display: none; } .ypick .ys { display: inline; } .ypick button { font-size: 13px; padding: 3px 7px 2px; } }
 
-/* ── Scrolling across: the names, Amount, Total, ± (and By) stay put. Not on a phone, where they'd fill the screen ── */
-@media (min-width: 701px) {
-  #sheet { scroll-padding: var(--frozen-h, calc(var(--u) * 3)) 0 0 var(--frozen-w, var(--name-w)); }
-  .grid .c-amt, .grid .c-tot, .grid .c-diff, .grid .c-by {
-    position: sticky; z-index: 2; background-color: var(--bg);
-    background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: auto, var(--u) var(--u), var(--u) var(--u);
-  }
-  /* grid.js frozenAt() measures where each one starts */
-  .grid .c-amt { left: var(--f-amt, var(--name-w)); }
-  .grid .c-tot { left: var(--f-tot, calc(var(--name-w) + var(--num-w))); }
-  .grid .c-diff { left: var(--f-diff, calc(var(--name-w) + var(--num-w) * 2)); }
-  .grid .c-by { left: var(--f-by, calc(var(--name-w) + var(--num-w) * 2 + var(--u) * 6)); }
-  .grid thead th.c-amt, .grid thead th.c-tot, .grid thead th.c-diff, .grid thead th.c-by { z-index: 6; background-color: var(--paper2); }
-  .grid.fzon tr.fz > td.c-amt, .grid.fzon tr.fz > td.c-tot, .grid.fzon tr.fz > td.c-diff, .grid.fzon tr.fz > td.c-by { z-index: 4; }
-  /* Shared: the dashed line over each pot's first row carries on over them */
-  .grid tr.pp.p1 > td.c-amt, .grid tr.pp.p1 > td.c-tot, .grid tr.pp.p1 > td.c-diff, .grid tr.pp.p1 > td.c-by {
-    background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px), linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: 100% 1.5px, auto, var(--u) var(--u), var(--u) var(--u); background-repeat: no-repeat, repeat, repeat, repeat;
-  }
-  /* Dotted paper on them too */
-  :root.paper-dots .grid .c-amt, :root.paper-dots .grid .c-tot, :root.paper-dots .grid .c-diff, :root.paper-dots .grid .c-by {
-    background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px);
-    background-size: auto, var(--u) var(--u); background-position: 0 0, calc(var(--u) / -2) calc(var(--u) / -2);
-  }
-  :root.paper-dots .grid tr.pp.p1 > td.c-amt, :root.paper-dots .grid tr.pp.p1 > td.c-tot, :root.paper-dots .grid tr.pp.p1 > td.c-diff, :root.paper-dots .grid tr.pp.p1 > td.c-by {
-    background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px), linear-gradient(var(--tint, transparent), var(--tint, transparent)), radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px);
-    background-size: 100% 1.5px, auto, var(--u) var(--u); background-repeat: no-repeat, repeat, repeat; background-position: 0 0, 0 0, calc(var(--u) / -2) calc(var(--u) / -2);
-  }
+/* ── Scrolling across: the names, Amount, Total and ± stay put, whenever there's room for them (grid.js frozenAt
+   measures where each starts, and turns this off when they'd take up most of the width: a phone, unless the names are folded) ── */
+.grid.fcon .c-amt, .grid.fcon .c-tot, .grid.fcon .c-diff {
+  position: sticky; z-index: 2; background-color: var(--bg);
+  background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: auto, var(--u) var(--u), var(--u) var(--u);
 }
+.grid.fcon .c-amt { left: var(--f-amt, var(--name-w)); }
+.grid.fcon .c-tot { left: var(--f-tot, calc(var(--name-w) + var(--num-w))); }
+.grid.fcon .c-diff { left: var(--f-diff, calc(var(--name-w) + var(--num-w) * 2)); }
+.grid.fcon thead th.c-amt, .grid.fcon thead th.c-tot, .grid.fcon thead th.c-diff { z-index: 6; background-color: var(--paper2); }
+.grid.fcon.fzon tr.fz > td.c-amt, .grid.fcon.fzon tr.fz > td.c-tot, .grid.fcon.fzon tr.fz > td.c-diff { z-index: 4; }
+/* Shared: the dashed line over each pot's first row carries on over them */
+.grid.fcon tr.pp.p1 > td.c-amt, .grid.fcon tr.pp.p1 > td.c-tot, .grid.fcon tr.pp.p1 > td.c-diff {
+  background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px), linear-gradient(var(--tint, transparent), var(--tint, transparent)), linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 100% 1.5px, auto, var(--u) var(--u), var(--u) var(--u); background-repeat: no-repeat, repeat, repeat, repeat;
+}
+/* Dotted paper on them too */
+:root.paper-dots .grid.fcon .c-amt, :root.paper-dots .grid.fcon .c-tot, :root.paper-dots .grid.fcon .c-diff {
+  background-image: linear-gradient(var(--tint, transparent), var(--tint, transparent)), radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px);
+  background-size: auto, var(--u) var(--u); background-position: 0 0, calc(var(--u) / -2) calc(var(--u) / -2);
+}
+:root.paper-dots .grid.fcon tr.pp.p1 > td.c-amt, :root.paper-dots .grid.fcon tr.pp.p1 > td.c-tot, :root.paper-dots .grid.fcon tr.pp.p1 > td.c-diff {
+  background-image: repeating-linear-gradient(90deg, var(--grid2) 0 5px, transparent 5px 9px), linear-gradient(var(--tint, transparent), var(--tint, transparent)), radial-gradient(circle, var(--grid2) 1.15px, transparent 1.65px);
+  background-size: 100% 1.5px, auto, var(--u) var(--u); background-repeat: no-repeat, repeat, repeat; background-position: 0 0, 0 0, calc(var(--u) / -2) calc(var(--u) / -2);
+}
+
+/* Pinch-zoomed on a computer (two fingers spreading on the touchpad): a note at the bottom of what you can see (main.js) */
+.zoomnote {
+  position: fixed; left: 0; top: 0; z-index: 60; transform-origin: 0 0; display: flex; align-items: center; gap: 10px;
+  background: var(--ink); color: var(--bg); padding: 7px 7px 7px 16px; border-radius: 99px; box-shadow: 0 6px 20px rgba(0, 0, 0, .28);
+  font: 700 14px/1.2 var(--round); white-space: nowrap;
+}
+.zoomnote b { font-weight: 800; background: color-mix(in srgb, var(--bg) 18%, transparent); padding: 1px 8px; border-radius: 8px; }
+.zoomnote button { border: 0; padding: 0; width: 28px; height: 28px; border-radius: 50%; flex: none; cursor: pointer; background: color-mix(in srgb, var(--bg) 16%, transparent); color: inherit; font-size: 12px; font-weight: 800; }
 
 /* ── Scrolling down: each person's Savings, In pots and Leftover, and the dotted line under them, stay put under the
    heading (grid.js frozenRows says where each sticks; not when they'd fill most of the window) ── */
@@ -635,6 +648,9 @@ button.due.over { background: var(--over-bg); }
   .yhead { font-size: 18px; }
   .mn { font-size: 18px; }
   .pill { font-size: 11px; padding: 4px 9px 3px 8px; }
+  .grid thead th.c-amt, .grid thead th.c-tot, .grid thead th.c-diff { font-size: 13px; }
+  .grid td.c-diff .stk-word { font-size: 10.5px; }
+  .grid td.c-diff .ssk.k-svg, .grid td.c-diff .ssk.k-emoji { width: 26px; height: 26px; }
   #dlg { align-items: flex-end; padding: 0; }
   .dialog, .dialog.wide { width: 100%; border-radius: 18px 18px 0 0; max-height: 90dvh; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
