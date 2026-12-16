@@ -44,6 +44,8 @@ export function mountGrid(el, handlers) {
   host.addEventListener('change', e => { const inp = e.target.closest('input[data-k]'); if (inp) commit(inp); });
   host.addEventListener('paste', onPaste);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+  // The fonts only start coming once the sheet is drawn, after that first "ready": measure again as each lot comes in.
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => measure());
   let rz = 0;
   addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(measure); });
 }
@@ -133,16 +135,23 @@ function measure() {
 }
 /**
  * Scrolling across, Amount, Total and ± stay put right after the names, where they really are (a column grows to fit
- * what's in it, like the names column with a long name, so it can be wider than it's set to be). When there's room:
- * not when the names and those three would take up most of the width (a phone, unless the names are folded).
+ * what's in it, like the names column with a long name, so it can be wider than it's set to be).
+ * Without room for the names and those three side by side (a phone, unless the names are folded), the three still stay
+ * put: they slide over the names as you scroll across and stop where the names end, leaving a strip of the names
+ * (each pot's sticker and first letters) beside them, so the months get as much room as with the names alone.
+ * Back at the left the whole names show again.
  */
 function frozenAt(t) {
   const w = [...t.querySelectorAll('col')].slice(0, 4).map(c => parseFloat(getComputedStyle(c).width) || 0);
-  let x = w[0];
+  const names = w[0], figs = w[1] + w[2] + w[3], room = host.clientWidth;
+  const strip = names + figs > room * 2 / 3;
+  const u = parseFloat(getComputedStyle(host).getPropertyValue('--u')) || 18;   // a square of the grid paper
+  let x = strip ? Math.max(names - figs, u * 4) : names;                            // where Amount stays
+  const on = names > 0 && x + figs <= Math.max(names, room * 0.75);
   [['--f-amt', 1], ['--f-tot', 2], ['--f-diff', 3]].forEach(([k, i]) => { t.style.setProperty(k, x + 'px'); x += w[i]; });
-  const on = x > 0 && x <= host.clientWidth * 2 / 3;
   t.classList.toggle('fcon', on);
-  host.style.setProperty('--frozen-w', (on ? x : w[0]) + 'px');
+  t.classList.toggle('fstrip', on && strip);
+  host.style.setProperty('--frozen-w', (on ? Math.max(names, x) : names) + 'px');
 }
 /**
  * Scrolling down, each person's Savings, In pots and Leftover, and the dotted line under them, stay put under the
