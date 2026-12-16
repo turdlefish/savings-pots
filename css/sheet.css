@@ -121,7 +121,7 @@ button { font: inherit; color: inherit; }
 .duo span + span { margin-left: -9px; }
 
 #sheet {
-  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 56px; scroll-padding: var(--frozen-h, calc(var(--u) * 3)) 0 0 var(--frozen-w, var(--name-w));
+  position: relative; flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 56px; scroll-padding: var(--frozen-h, calc(var(--u) * 3)) 0 0 var(--frozen-w, var(--name-w));
   background-color: var(--bg);
   background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
   background-size: var(--u) var(--u); background-attachment: local;
@@ -183,6 +183,17 @@ col.w-m { width: var(--m-w); }
   background: radial-gradient(circle, rgba(255, 255, 255, .55) 1.1px, transparent 1.6px) 0 0 / 7px 7px, color-mix(in srgb, var(--yc, var(--c1)) 85%, transparent);
   clip-path: polygon(4px 0, calc(100% - 3px) 0, 100% 30%, calc(100% - 4px) 55%, 100% 80%, calc(100% - 2px) 100%, 3px 100%, 0 75%, 4px 50%, 0 22%);
 }
+
+/* A month you tapped: a highlighter stroke down its column in this palette's pen colour (grid.js drawMarks puts it on
+   the paper under the numbers, so it scrolls with the month; the heading and the rows that stay put get it themselves) */
+:root { --mk: color-mix(in srgb, var(--circle) 22%, transparent); --mkblend: multiply; }
+:root[data-theme="dark"] { --mk: color-mix(in srgb, var(--circle) 16%, transparent); --mkblend: normal; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --mk: color-mix(in srgb, var(--circle) 16%, transparent); --mkblend: normal; } }
+.mkcol { position: absolute; z-index: 0; pointer-events: none; background: var(--mk); mix-blend-mode: var(--mkblend); }
+.grid.fzon tr.fz > td.mk::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--mk); mix-blend-mode: var(--mkblend); }
+.grid thead th.c-m.mk { background-color: color-mix(in srgb, var(--circle) 20%, var(--paper2)); }
+.mbtn { position: absolute; inset: 0; z-index: 1; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; border-radius: 0; }
+.mbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 6px; }
 
 .grid tbody th.c-name { position: sticky; left: 0; z-index: 2; text-align: left; padding: 0 10px 0 16px; box-shadow: inset -1.5px 0 0 var(--grid2); }
 
@@ -260,6 +271,41 @@ col.w-m { width: var(--m-w); }
 }
 .grid tr.sharedline { --tint: color-mix(in srgb, #F2B33D 12%, transparent); }
 .grid tr.sharedline td { color: var(--muted); }
+
+/* Groups: a name over some pots, like subtasks. Its row has their sums; its pots sit under it, set in, with a dotted
+   line down beside them (▾ folds them away). Its Amount isn't typed in: it's its pots' Amounts added up. */
+.grid tr.grp { --tint: color-mix(in srgb, var(--ink) 6%, transparent); }
+.grid tr.grp td { font-weight: 700; color: var(--ink); }
+.grid tr.grp td.c-amt { padding: 0 4px 0 1px; }
+.grid tr.grp td.c-diff.ok { color: var(--ok); }
+.grid tr.grp td.c-diff.under { color: var(--under); }
+.grid tr.grp td.c-diff.more, .grid tr.grp td.c-out { color: var(--muted); }
+.gname .pn { font-weight: 800; }
+.gcount { flex: none; font: 700 11px/1 var(--round); color: var(--muted); background: var(--chip); border-radius: 999px; padding: 3px 7px 2px; }
+.gfold { flex: none; border: 0; background: none; padding: 0; width: 20px; height: 26px; margin: 0 -3px 0 -9px; border-radius: 6px; cursor: pointer; color: color-mix(in srgb, var(--ink) 60%, transparent); font-size: 14px; line-height: 1; }
+.gfold:hover { color: var(--ink); background: var(--hover); }
+.gfold:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.grid tr.ingrp .nm { position: relative; padding-left: 20px; }
+.grid tr.ingrp .nm::before { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; border-left: 2px dotted var(--grid2); pointer-events: none; }
+.addbtn.grpbtn { margin-left: 8px; }
+.addbtns { display: inline-flex; align-items: center; width: 0; white-space: nowrap; }   /* never widens the names column (it can run on past it) */
+:root.fold .addbtns { width: auto; }
+.grpchips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Moving pots: hold & drag a name (reorder.js). It fades where it was, a sticker of it follows the pointer, and a line
+   shows where it'll go (further in when it's going into a group) */
+.grid tbody th.c-name { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#sheet.dragon, #sheet.dragon * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
+.grid tr.dragsrc .nm, .grid tr.dragsrc > td > *, .grid tr.dragsrc > td::before { opacity: .3; }
+.dragghost {
+  position: fixed; left: 0; top: 0; z-index: 90; pointer-events: none; display: inline-flex; align-items: center; gap: 8px;
+  padding: 6px 14px 6px 8px; background: var(--surface); color: var(--ink); border-radius: 14px; box-shadow: 0 10px 28px rgba(0, 0, 0, .28);
+  font: 700 15px/1.2 var(--round); white-space: nowrap;
+}
+.dragghost .gcount { margin-left: 2px; }
+.dropline { position: absolute; z-index: 8; height: 3px; border-radius: 2px; background: var(--focus); pointer-events: none; }
+.dropline::before { content: ''; position: absolute; left: -7px; top: -4.5px; width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--focus); background: var(--bg); }
+.dropline.noop { opacity: .35; }
 
 /* Cells you type in */
 .grid input {
@@ -613,6 +659,10 @@ button.due.over { background: var(--over-bg); }
 :root.fold .tape { padding: 7px 11px 5px 10px; font-size: 16px; transform-origin: center; }
 :root.fold .addbtn { margin-left: 0; padding: 6px 10px; font-size: 17px; }
 :root.fold .foldbtn { right: 50%; transform: translateX(50%); }
+:root.fold .gcount, :root.fold .addbtn.grpbtn { display: none; }
+:root.fold .gfold { width: 12px; margin: 0; font-size: 10px; }
+:root.fold .grid tr.ingrp .nm { padding-left: 4px; }
+:root.fold .grid tr.ingrp .nm::before { left: -1px; }
 
 /* ── This month's circle once Honey Pots has every pot ticked paid: green, with a tick ── */
 .grid thead th.now.paid .mn::after { border-color: var(--ok); border-width: 2.2px; }
@@ -669,6 +719,8 @@ button.due.over { background: var(--over-bg); }
   .grid td.c-diff .plus .stk-word { font-size: 9.5px; }
   .grid td.c-diff .pv { font-size: 11px; }
   .grid td.c-diff .pv.long { font-size: 9.5px; }
+  .grid tr.ingrp .nm { padding-left: 12px; }   /* a group's pots set in less, so the names column stays narrow */
+  .grid tr.ingrp .nm::before { left: 1px; }
   #dlg { align-items: flex-end; padding: 0; }
   .dialog, .dialog.wide { width: 100%; border-radius: 18px 18px 0 0; max-height: 90dvh; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }

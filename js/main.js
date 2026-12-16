@@ -9,9 +9,9 @@ import { CONFIG, APP } from './config.js';
 import { runOnboarding, ICON } from './onboarding.js';
 import { person, pref, setPref, isDark } from './people.js';
 import { applyLook } from './theme.js';
-import { mountGrid, renderGrid } from './grid.js';
-import { potDialog, newYearDialog, settingsDialog } from './dialogs.js';
-import { esc, closeDialog, dialogOpen } from './ui.js';
+import { mountGrid, renderGrid, isDragging } from './grid.js';
+import { potDialog, newYearDialog, settingsDialog, groupDialog } from './dialogs.js';
+import { esc, closeDialog, dialogOpen, toast } from './ui.js';
 import { sticker } from './stickers.js';
 import { startPaid, onPaid, monthPaid } from './paid.js';
 import { guideDialog } from './guide.js';
@@ -33,6 +33,8 @@ const state = {
   boxes: ['off', 'soft', 'washi'].includes(pref('boxes', 'washi')) ? pref('boxes', 'washi') : 'washi',   // the Gantt chart
   fold: !!pref('fold', false),                  // the names column folded to just the stickers (phones)
   potYears: ['first', 'second'].includes(pref('potYears', 'both')) ? pref('potYears', 'both') : 'both',   // 2 years: whose year's pots
+  marks: (Array.isArray(pref('marks', [])) ? pref('marks', []) : []).filter(m => /^\d{4}-\d{2}$/.test(m)),   // highlighted months (this device)
+  foldGroups: Array.isArray(pref('foldGroups', [])) ? pref('foldGroups', []) : [],   // groups with their pots folded away (this device)
   get paid() { return monthPaid(this.who, M.nowYM()); },   // Honey Pots' ticks for this month, on this tab
 };
 
@@ -120,7 +122,7 @@ function released() {
 document.addEventListener('pointerup', released, true);
 document.addEventListener('pointercancel', released, true);
 function schedule(source) {
-  if (pressed) { owed = true; return; }
+  if (pressed || isDragging()) { owed = true; return; }   // never under a press, or a pot that's being dragged
   const a = document.activeElement;
   const typing = a && a.matches && a.matches('#sheet input[data-k]') && a.value !== (a.dataset.orig ?? '');
   if (source === 'remote' && (typing || dialogOpen())) { waiting = true; return; }
@@ -151,6 +153,22 @@ mountGrid(sheetEl, {
   showShared: () => { state.who = 'j'; setPref('who', 'j'); render(); },
   toggleFold: () => { state.fold = !state.fold; setPref('fold', state.fold); render(); },
   setPotYears: v => { state.potYears = ['first', 'second'].includes(v) ? v : 'both'; setPref('potYears', state.potYears); render(); },
+  toggleMark: ym => { state.marks = state.marks.includes(ym) ? state.marks.filter(m => m !== ym) : [...state.marks, ym].sort(); setPref('marks', state.marks); render(); },
+  // Groups: tap the name to change it, ▾ to fold its pots away; ＋ Group makes one.
+  openGroup: id => { const g = M.getGroup(id); if (g) groupDialog({ group: g }, ctx); },
+  addGroup: owner => groupDialog({ owner }, ctx),
+  toggleGroupFold: id => { state.foldGroups = state.foldGroups.includes(id) ? state.foldGroups.filter(x => x !== id) : [...state.foldGroups, id]; setPref('foldGroups', state.foldGroups); render(); },
+  // A pot or group dropped somewhere new (held & dragged): moved, with Undo.
+  move: (item, to) => {
+    const what = item.kind === 'group' ? M.getGroup(item.id) : M.getPot(item.id);
+    if (!what) return;
+    const was = item.kind === 'pot' ? M.groupOf(what) : null, into = to.into ? M.getGroup(to.into) : null;
+    const undo = M.moveTo(item.kind === 'group' ? { group: item.id } : { pot: item.id }, to);
+    if (!undo) return;
+    const said = into && into.id !== was?.id ? `${what.name} is in ${into.name} now` : was && !into ? `${what.name} is out of ${was.name}` : `Moved ${what.name}`;
+    toast(said, { label: 'Undo', run: () => M.restore(undo) });
+  },
+  idle: () => { if (owed) { owed = false; schedule('local'); } },
 });
 document.getElementById('dlg').addEventListener('mousedown', e => { if (e.target.id === 'dlg') closeDialog(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && dialogOpen()) closeDialog(); });

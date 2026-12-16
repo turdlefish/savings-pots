@@ -561,7 +561,7 @@ export const CATEGORIES = [
 // A pot without a sticker of its own gets one from its name (like the spreadsheet's pots), else its Honey Pots
 // emoji, else the honey jar.
 const BY_NAME = [
-  [/car insurance|car service|rego|petrol|car\b/, 'svg:car'], [/home|house deposit|deposit/, 'svg:house'], [/house hunting/, 'svg:map'],
+  [/car insurance|car service|rego|petrol|car\b/, 'svg:car'], [/home|house deposit|deposit/, 'svg:house'], [/offset|mortgage|loan/, 'svg:house'], [/house hunting/, 'svg:map'],
   [/wedding|ring/, 'svg:ring'], [/vacation|holiday/, 'svg:palm'], [/japan|trip|flight/, 'svg:plane'], [/travel/, 'svg:suitcase'],
   [/pressie|present|gift|b'?day|birthday/, 'svg:gift'], [/christmas|xmas/, 'emoji:🎄'], [/date/, 'svg:heart'], [/health|medical/, 'svg:heart'],
   [/hair|beauty|self.?care/, 'svg:bow'], [/psycholog|psychiatr|therap/, 'svg:cloud'], [/hobb/, 'svg:palette'], [/game|ally|vr/, 'svg:gamepad'],
@@ -575,6 +575,13 @@ export function potSticker(pot) {
   const n = String(pot.name || '').toLowerCase();
   for (const [re, k] of BY_NAME) if (re.test(n)) return k;
   return pot.emoji ? 'emoji:' + pot.emoji : 'svg:jar';
+}
+/** A group's sticker: the one picked for it, else one from its name, else a folder. */
+export function groupSticker(g) {
+  if (g.sticker) return g.sticker;
+  const n = String(g.name || '').toLowerCase();
+  for (const [re, k] of BY_NAME) if (re.test(n)) return k;
+  return 'svg:folder';
 }
 
 // ── Diary stickers on a pot's row ──

@@ -7,7 +7,7 @@ import { person, nameOf, ownerName, COLORS, saveProfile, pref, setPref } from '.
 import { PALETTES, PAPERS, currentPalette, currentPaper, applyLook, paletteCard } from './theme.js';
 import { esc, num, parseMoney, money, uid, ymLabel, openDialog, closeDialog, confirmDialog, toast, copyText } from './ui.js';
 import { seedAvailable, importSheet } from './importer.js';
-import { CATEGORIES, DONE_STYLES, potSticker, sticker, stickerInner } from './stickers.js';
+import { CATEGORIES, DONE_STYLES, potSticker, groupSticker, sticker, stickerInner } from './stickers.js';
 
 /** The sticker picker's tiles for one category. */
 const stickerGrid = id => (CATEGORIES.find(c => c.id === id) || CATEGORIES[0]).items
@@ -21,7 +21,7 @@ const segVal = (el, name) => el.querySelector(`[data-seg="${name}"] [aria-presse
  * A pot: { row } changes one that's there, { owner } makes a new one in that block.
  * ctx: { year, showNext(), render() }.
  */
-export function potDialog({ row = null, owner = null, focus = null }, ctx) {
+export function potDialog({ row = null, owner = null, focus = null, group = null }, ctx) {
   const isNew = !row;
   const y = ctx.year;
   const pot = row?.pot;
@@ -49,6 +49,16 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
     if (slots.length === 1) return `<label class="check"><input type="checkbox" data-apart="${slots[0]}" ${was(slots[0]) ? 'checked' : ''}> Kept apart <small class="hint">its own account, not counted in each month’s savings</small></label>`;
     return `<div class="field"><span>Kept apart <small class="hint">(its own account, not counted in that person’s monthly savings)</small></span>
       <div class="checks">${slots.map(s => `<label class="check"><input type="checkbox" data-apart="${s}" ${was(s) ? 'checked' : ''}> ${esc(nameOf(s))}</label>`).join('')}</div></div>`;
+  };
+
+  // The group it's in (when that tab has groups): None, or one of them.
+  let grp = isNew ? (group || '') : (M.groupOf(pot)?.id || '');
+  const groupHtml = () => {
+    const gs = M.groupsOf(who);
+    if (!gs.length) return '';
+    if (!gs.some(g => g.id === grp)) grp = '';
+    return `<span>Group</span><div class="grpchips">${[['', 'None'], ...gs.map(g => [g.id, g.name])].map(([id, l]) =>
+      `<button type="button" class="chip" data-grpv="${esc(id)}" aria-pressed="${id === grp}">${esc(l)}</button>`).join('')}</div>`;
   };
 
   // Its sticker: picked here, else one from its name.
@@ -79,6 +89,7 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
         <div class="field"><span>Kind</span>${seg('kind', [['year', 'Each year'], ['goal', 'Ongoing']], kind)}
           <small class="hint" id="pf-kindhint"></small></div>
         <div class="field" id="pf-yearf"><span>Year</span>${seg('year', [[y, y], [y + 1, y + 1]], y)}</div>` : ''}
+      <div class="field" id="pf-grpf">${groupHtml()}</div>
       <div class="field"><span id="pf-amtlabel">${who === 'j' ? 'Amount each' : 'Amount'}</span><div class="amts" id="pf-amts">${amountsHtml()}</div></div>
       <div class="field"><span>Needed by <small class="hint">(optional)</small></span>
         <div class="duef"><input type="month" id="pf-due" value="${esc(due?.ym || '')}" ${focus === 'due' ? 'autofocus' : ''}>
@@ -129,11 +140,14 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
         el.querySelector('#pf-amts').innerHTML = amountsHtml();
         el.querySelector('#pf-apartf').innerHTML = apartHtml();
         el.querySelector('#pf-amtlabel').textContent = who === 'j' ? 'Amount each' : 'Amount';
+        el.querySelector('#pf-grpf').innerHTML = groupHtml();
       }
       if (name === 'kind') { kind = b.dataset.v; hint(); }
       if (name === 'dupwhat') { dupMonths = b.dataset.v === 'months'; setPref('dupMonths', dupMonths); }
       return;
     }
+    const gv = e.target.closest('[data-grpv]');
+    if (gv) { grp = gv.dataset.grpv; el.querySelectorAll('[data-grpv]').forEach(x => x.setAttribute('aria-pressed', String(x === gv))); return; }
     if (e.target.closest('[data-cancel]')) return closeDialog();
     const dupBtn = e.target.closest('[data-dup]');
     if (dupBtn) {   // shows (or hides) the years to duplicate to
@@ -193,7 +207,7 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
       const existing = M.findPot(who, kind, name);
       if (existing && kind === 'year' && M.potYear(existing.id, year)) return err(`${existing.name} ${year} is already there.`);
       if (existing && kind === 'goal') return err(`There’s already an ongoing ${existing.name} for ${ownerName(who)}.`);
-      M.addPot({ name, owner: who, type: kind, year, target: amts, due: dueList, separate: apart, sticker: chosen || undefined });
+      M.addPot({ name, owner: who, type: kind, year, target: amts, due: dueList, separate: apart, sticker: chosen || undefined, group: grp || undefined });
       if (kind === 'year' && year === y + 1) ctx.showNext();
       closeDialog();
       toast(`Added ${name}${kind === 'year' ? ` ${year}` : ''}`);
@@ -206,6 +220,78 @@ export function potDialog({ row = null, owner = null, focus = null }, ctx) {
     if (row.py == null) { next.goal = amts; next.due = dueList.length ? dueList : undefined; }
     M.savePot(next);
     if (row.py != null) M.setPotYear(pot.id, row.py, { ...(M.potYear(pot.id, row.py) || {}), target: amts, due: dueList.length ? dueList : undefined });
+    // Into a group (at the end of its pots), or out of one (just after it).
+    const was = M.groupOf(cur)?.id || '';
+    if (grp !== was) {
+      const top = M.listOf(cur.owner), at = top.findIndex(x => x.group && x.group.id === was), after = top[at + 1];
+      M.moveTo({ pot: pot.id }, grp ? { into: grp, before: null } : { into: null, before: after ? (after.group || after.pot).id : null });
+    }
+    closeDialog();
+  });
+}
+
+/**
+ * A group: { group } changes one, { owner } makes one on that tab. Its name, sticker, and which of the tab's pots are
+ * in it (ticked; in the tab's order). Deleting a group keeps its pots: they go where it was.
+ */
+export function groupDialog({ group = null, owner = null }, ctx) {
+  const isNew = !group, who = isNew ? owner : group.owner;
+  const list = M.listOf(who).flatMap(x => (x.pot ? [x.pot] : x.pots)).filter(p => !p.archived || (group && p.group === group.id));
+  let chosen = group?.sticker || null;
+  const preview = name => sticker(chosen || groupSticker({ name }), { cls: 'tsk big', key: group?.id || 'newgrp', max: 6 });
+  const elsewhere = p => { const g = M.groupOf(p); return g && g.id !== group?.id ? g : null; };
+  const el = openDialog(`<h3 class="dh">${isNew ? 'New group' : esc(group.name)}</h3>
+    <form id="gf" autocomplete="off">
+      <label class="field"><span>Name</span><input id="gf-name" value="${esc(group?.name || '')}" placeholder="e.g. Home loan offset" autofocus></label>
+      <div class="field"><span>Sticker</span>
+        <div class="stkrow"><button type="button" class="stkcur" data-stkopen aria-label="Change the sticker" id="gf-stk">${preview(group?.name || '')}</button>
+          <button type="button" class="linkbtn" data-stkopen>Change</button></div>
+        <div class="stkpick" id="gf-pick" hidden>
+          <div class="stktabs">${CATEGORIES.map((c, i) => `<button type="button" data-cat="${c.id}" aria-pressed="${i === 0}">${esc(c.label)}</button>`).join('')}</div>
+          <div class="stkgrid" id="gf-grid">${stickerGrid(CATEGORIES[0].id)}</div>
+        </div></div>
+      <div class="field"><span>Its pots</span>
+        ${list.length ? `<div class="picklist">${list.map(p => { const o = elsewhere(p); return `<label class="pick"><input type="checkbox" data-id="${esc(p.id)}" ${group && p.group === group.id ? 'checked' : ''}><span>${esc(p.name)}</span>${o ? `<span class="muted small">in ${esc(o.name)}</span>` : ''}</label>`; }).join('')}</div>`
+          : '<p class="muted small">No pots here yet: add some, then pick them here.</p>'}
+        ${isNew ? '' : '<button type="button" class="linkbtn" data-newin>＋ Add a new pot to it</button>'}</div>
+      <p class="err" id="gf-err" hidden></p>
+      <div class="btns">
+        ${isNew ? '' : '<button type="button" class="btn ghost warn" data-delgrp>Delete group</button>'}
+        <span class="grow"></span>
+        <button type="button" class="btn ghost" data-cancel>Cancel</button><button class="btn primary">${isNew ? 'Add' : 'Save'}</button>
+      </div>
+    </form>`);
+  const err = t => { const e = el.querySelector('#gf-err'); e.hidden = !t; e.textContent = t || ''; };
+  el.querySelector('#gf-name').addEventListener('input', e => { if (!chosen) el.querySelector('#gf-stk').innerHTML = preview(e.target.value); });
+  el.addEventListener('click', e => {
+    if (e.target.closest('[data-stkopen]')) { const p = el.querySelector('#gf-pick'); p.hidden = !p.hidden; return; }
+    const cat = e.target.closest('[data-cat]');
+    if (cat) {
+      el.querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', String(x === cat)));
+      el.querySelector('#gf-grid').innerHTML = stickerGrid(cat.dataset.cat);
+      return;
+    }
+    const sk = e.target.closest('[data-stk]');
+    if (sk) { chosen = sk.dataset.stk; el.querySelector('#gf-stk').innerHTML = preview(el.querySelector('#gf-name').value); el.querySelector('#gf-pick').hidden = true; return; }
+    if (e.target.closest('[data-cancel]')) return closeDialog();
+    if (e.target.closest('[data-newin]')) { closeDialog(); setTimeout(() => potDialog({ owner: who, group: group.id }, ctx), 0); return; }
+    if (e.target.closest('[data-delgrp]')) {
+      confirmDialog({ title: `Delete ${group.name}?`, text: 'Its pots stay, where the group was.', yes: 'Delete', danger: true })
+        .then(ok => { if (!ok) return; const undo = M.deleteGroup(group.id); if (undo) toast(`Deleted ${group.name}`, { label: 'Undo', run: () => M.restore(undo) }); });
+    }
+  });
+  el.querySelector('#gf').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = el.querySelector('#gf-name').value.trim();
+    if (!name) return err('It needs a name.');
+    const potIds = [...el.querySelectorAll('[data-id]:checked')].map(x => x.dataset.id);
+    if (isNew) {
+      const made = M.addGroup({ name, owner: who, sticker: chosen || undefined, potIds });
+      closeDialog();
+      toast(`Added ${name}${potIds.length ? ` with ${potIds.length} pot${potIds.length === 1 ? '' : 's'}` : ''}`, { label: 'Undo', run: () => M.restore(made.undo) });
+      return;
+    }
+    M.saveGroup(group.id, { name, sticker: chosen, potIds });
     closeDialog();
   });
 }

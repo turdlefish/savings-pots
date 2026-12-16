@@ -12,6 +12,8 @@
 //     A yearly pot's money lives in its own year's document, even the months saved early in the year
 //     before. An ongoing pot's (a goal's) lives in each calendar year's document.
 //   totals   <slot>:<YYYY-MM> → that person's savings that month (a month without its own keeps the last one)
+//   groups   <groupId> → { name, owner, order, sticker? }: Savings Pots' own, like its pot.sticker, pot.colour and
+//            pot.group (the group a pot is in); Honey Pots doesn't read them.
 //
 // A row of the sheet is one year of a yearly pot ("Health 2026") or a whole ongoing pot ("Home Deposit"):
 //   { key: '<potId>|<year>' or '<potId>|g', pot, py: year | null, slots, other }
@@ -59,6 +61,139 @@ export function newPotId(owner, name) {
 }
 /** The yearly or ongoing pot with this name for these people, if there is one. */
 export const findPot = (owner, type, name) => allPots().find(p => p.owner === owner && p.type === type && String(p.name).trim().toLowerCase() === String(name).trim().toLowerCase()) || null;
+
+// ── Groups: a name over some of one person's pots (or of the shared ones), like subtasks on a to-do list ──
+//   groups   <groupId> → { name, owner: 'a'|'b'|'j', order, sticker? }   (Savings Pots' own: Honey Pots has none)
+//   A pot in a group has pot.group = <groupId> and shows under it. On a tab, the groups and the pots outside one share
+//   one order; a group's pots are in order among themselves.
+export function allGroups() {
+  return memo('groups', () => Object.entries(vals('groups')).filter(([, g]) => g && g.name != null).map(([id, g]) => ({ id, ...g })).sort(byOrder));
+}
+export const getGroup = id => { const g = id ? vals('groups')[id] : null; return g ? { id, ...g } : null; };
+export const groupsOf = owner => allGroups().filter(g => g.owner === owner);
+/** The group a pot is in (one for the same people), else null. */
+export const groupOf = pot => { const g = pot ? getGroup(pot.group) : null; return g && g.owner === pot.owner ? g : null; };
+function newGroupId(owner, name) {
+  const base = `g-${owner}-${slug(name) || 'group'}`, all = store.merged('groups');
+  let id = base;
+  while (all[id]) id = `${base}-${uid().slice(-4)}`;
+  return id;
+}
+/**
+ * One tab's list as the sheet shows it: the groups and the pots outside one, in order, each group with its pots in
+ * order. [{ group, pots: [pot] } | { pot }]
+ */
+export function listOf(owner) {
+  return memo('list:' + owner, () => {
+    const pots = allPots().filter(p => p.owner === owner), groups = groupsOf(owner), ids = new Set(groups.map(g => g.id));
+    const top = [...groups.map(g => ({ group: g, pots: [], order: +g.order || 0, name: g.name })),
+      ...pots.filter(p => !ids.has(p.group)).map(p => ({ pot: p, order: +p.order || 0, name: p.name }))].sort(byOrder);
+    const box = new Map(top.filter(x => x.group).map(x => [x.group.id, x.pots]));
+    for (const p of pots) if (ids.has(p.group)) box.get(p.group).push(p);
+    return top;
+  });
+}
+/** The items of a tab's list (or of one group's pots) as { id, kind, order }, without the one that's moving. */
+function itemsIn(owner, into, skip) {
+  const top = listOf(owner);
+  const list = into ? (top.find(x => x.group && x.group.id === into)?.pots || []).map(p => ({ id: p.id, kind: 'pot', order: +p.order || 0 }))
+    : top.map(x => (x.group ? { id: x.group.id, kind: 'group', order: +x.group.order || 0 } : { id: x.pot.id, kind: 'pot', order: +x.pot.order || 0 }));
+  return list.filter(x => x.id !== skip);
+}
+/**
+ * Orders for k things going in at place `at` of a list: between their neighbours. Two neighbours with no room between
+ * them (the same order) number the whole list again, 1, 2, 3… (renumber: [[item, order]]).
+ */
+function ordersAt(list, at, k = 1) {
+  const prev = list[at - 1], next = list[at];
+  if (prev && next && !(next.order - prev.order > 1e-6 * (k + 1))) {
+    return { orders: Array.from({ length: k }, (_, i) => at + 1 + i), renumber: list.map((x, i) => [x, i < at ? i + 1 : i + 1 + k]) };
+  }
+  const a = prev ? prev.order : null, b = next ? next.order : null;
+  const orders = Array.from({ length: k }, (_, i) => (a != null && b != null ? a + (b - a) * (i + 1) / (k + 1) : a != null ? a + i + 1 : b != null ? b - (k - i) : i + 1));
+  return { orders, renumber: [] };
+}
+/**
+ * Changes to pots and groups made in one go, with what was there before (for Undo). Every pot's box colour is fixed as
+ * it is first: a pot without one goes by its place, so moving pots about would otherwise change other pots' colours.
+ */
+function batch() {
+  const potsNow = vals('pots'), groupsNow = vals('groups'), pf = {}, gf = {};
+  const b = {
+    pot(id, patch) { if (potsNow[id] || pf[id]) pf[id] = { ...(pf[id] || potsNow[id]), ...patch }; },
+    group(id, patch) { gf[id] = patch === null ? null : { ...(gf[id] || groupsNow[id] || {}), ...patch }; },
+    fixColours() { for (const [id, c] of potColours()) if (potsNow[id] && !Number.isInteger(potsNow[id].colour)) b.pot(id, { colour: c }); },
+    item(x, patch) { (x.kind === 'group' ? b.group : b.pot)(x.id, patch); },
+    write() {
+      const clean = o => (o == null ? null : JSON.parse(JSON.stringify(o)));
+      const undo = {};
+      if (Object.keys(pf).length) { undo.pots = Object.fromEntries(Object.keys(pf).map(id => [id, potsNow[id] ?? null])); store.setFields('pots', Object.fromEntries(Object.entries(pf).map(([k, v]) => [k, clean(v)]))); }
+      if (Object.keys(gf).length) { undo.groups = Object.fromEntries(Object.keys(gf).map(id => [id, groupsNow[id] ?? null])); store.setFields('groups', Object.fromEntries(Object.entries(gf).map(([k, v]) => [k, clean(v)]))); }
+      return undo;
+    },
+  };
+  return b;
+}
+/**
+ * Moves a pot or a group ({ pot: id } or { group: id }) to a new place on its tab. into: a group's id (for a pot), or
+ * null for the tab's own list; before: the pot or group it goes in front of there, or null for the end. Returns undo
+ * (null when there's nothing to move).
+ */
+export function moveTo(what, { into = null, before = null } = {}) {
+  const moving = what.pot ? getPot(what.pot) : getGroup(what.group);
+  if (!moving) return null;
+  if (what.group) into = null;                                 // groups don't go inside groups
+  if (into && getGroup(into)?.owner !== moving.owner) return null;
+  const list = itemsIn(moving.owner, into, moving.id);
+  let at = before ? list.findIndex(x => x.id === before) : list.length;
+  if (at < 0) at = list.length;
+  const b = batch(), { orders, renumber } = ordersAt(list, at);
+  b.fixColours();
+  for (const [x, o] of renumber) b.item(x, { order: o });
+  if (what.pot) b.pot(moving.id, { order: orders[0], group: into || undefined });
+  else b.group(moving.id, { order: orders[0] });
+  return b.write();
+}
+/** Pots leaving a group go back into the tab's list just after it, in the order they were in. */
+function outOf(b, group, ids) {
+  if (!ids.length) return;
+  const list = itemsIn(group.owner, null, null).filter(x => !ids.includes(x.id));
+  const at = list.findIndex(x => x.id === group.id) + 1;
+  const { orders, renumber } = ordersAt(list, at, ids.length);
+  for (const [x, o] of renumber) b.item(x, { order: o });
+  ids.forEach((id, i) => b.pot(id, { order: orders[i], group: undefined }));
+}
+/** A new group, where the first of its pots was (else at the end). { name, owner, sticker, potIds } → { id, undo } */
+export function addGroup({ name, owner, sticker, potIds = [] }) {
+  const id = newGroupId(owner, name), top = listOf(owner), chosen = new Set(potIds);
+  const first = top.find(x => x.pot && chosen.has(x.pot.id));
+  const order = first ? first.order : Math.max(0, ...top.map(x => x.order)) + 1;
+  const b = batch();
+  b.group(id, { name: name.trim(), owner, order, ...(sticker ? { sticker } : {}) });
+  for (const p of allPots()) if (p.owner === owner && chosen.has(p.id)) b.pot(p.id, { group: id });   // each keeps its order
+  return { id, undo: b.write() };
+}
+/** A group's name, sticker and pots (ticked ones in, the rest out, back into the list just after it). Returns undo. */
+export function saveGroup(id, { name, sticker, potIds }) {
+  const g = getGroup(id);
+  if (!g) return null;
+  const b = batch(), want = new Set(potIds);
+  b.group(id, { name: name.trim(), sticker: sticker || undefined });
+  const mine = allPots().filter(p => p.owner === g.owner);
+  const leaving = mine.filter(p => p.group === id && !want.has(p.id)).map(p => p.id);
+  if (leaving.length) { b.fixColours(); outOf(b, g, leaving); }
+  for (const p of mine) if (want.has(p.id) && p.group !== id) b.pot(p.id, { group: id });
+  return b.write();
+}
+/** A group goes; its pots stay, in its place in the list. Returns undo. */
+export function deleteGroup(id) {
+  const g = getGroup(id);
+  if (!g) return null;
+  const b = batch(), ids = (listOf(g.owner).find(x => x.group && x.group.id === id)?.pots || []).map(p => p.id);
+  if (ids.length) { b.fixColours(); outOf(b, g, ids); }
+  b.group(id, null);
+  return b.write();
+}
 
 // ── Years ────────────────────────────────────────────────────────────────
 const Y = y => 'y' + y;
@@ -304,15 +439,16 @@ export function setTarget(row, s, amt) {
  * A new pot, or a new year of a yearly pot that's already there (same name and people).
  * target: { a?, b? }; due: [{ id, ym, amt }]. Returns the row key.
  */
-export function addPot({ name, owner, type, year, target, due, separate, sticker }) {
+export function addPot({ name, owner, type, year, target, due, separate, sticker, group }) {
   const have = findPot(owner, type, name);
   if (have && type === 'year') {
     if (!potYear(have.id, year)) setPotYear(have.id, year, { target, ...(due?.length ? { due } : {}) });
     return `${have.id}|${year}`;
   }
   const id = newPotId(owner, name);
-  const order = Math.max(0, ...Object.values(vals('pots')).map(p => +p.order || 0)) + 1;
-  const pot = { name: name.trim(), owner, type, order, ...(separate ? { separate } : {}), ...(sticker ? { sticker } : {}) };
+  const order = Math.max(0, ...Object.values(vals('pots')).map(p => +p.order || 0), ...allGroups().map(g => +g.order || 0)) + 1;   // at the end (of its group too)
+  const inGroup = group && getGroup(group)?.owner === owner ? group : null;
+  const pot = { name: name.trim(), owner, type, order, ...(inGroup ? { group: inGroup } : {}), ...(separate ? { separate } : {}), ...(sticker ? { sticker } : {}) };
   if (type === 'goal') Object.assign(pot, { goal: target, since: year, ...(due?.length ? { due } : {}) });
   savePot({ id, ...pot });
   if (type === 'year') setPotYear(id, year, { target, ...(due?.length ? { due } : {}) });
@@ -383,11 +519,18 @@ export function duplicateRow(row, { sticker, to, from, months = true } = {}) {
   let name = `${pot.name} copy`;
   for (let n = 2; findPot(pot.owner, pot.type, name); n++) name = `${pot.name} copy ${n}`;
   const id = newPotId(pot.owner, name);
-  const list = allPots(), at = list.findIndex(p => p.id === pot.id), after = list[at + 1];
-  const o = +pot.order || 0, order = after && (+after.order || 0) > o ? (o + (+after.order || 0)) / 2 : o + 1;
+  // Just after it, in its group if it's in one (pots and groups share the order on a tab).
+  const inGroup = groupOf(pot)?.id || null, sibs = itemsIn(pot.owner, inGroup, null);
+  const { orders, renumber } = ordersAt(sibs, sibs.findIndex(x => x.id === pot.id) + 1), order = orders[0];
+  for (const [x, o] of renumber) {   // only when two had the same order
+    const doc = x.kind === 'group' ? 'groups' : 'pots', cur = vals(doc)[x.id];
+    if (!cur) continue;
+    (undo[doc] || (undo[doc] = {}))[x.id] = cur;
+    store.setField(doc, x.id, { ...cur, order: o });
+  }
   const colour = ((potColours().get(pot.id) ?? 0) + 4) % 9;
-  undo.pots = { [id]: null };
-  const next = { id, name, owner: pot.owner, type: pot.type, order, colour, ...(pot.separate ? { separate: pot.separate } : {}), ...(sticker || pot.sticker ? { sticker: sticker || pot.sticker } : {}) };
+  undo.pots = { ...(undo.pots || {}), [id]: null };
+  const next = { id, name, owner: pot.owner, type: pot.type, order, colour, ...(inGroup ? { group: inGroup } : {}), ...(pot.separate ? { separate: pot.separate } : {}), ...(sticker || pot.sticker ? { sticker: sticker || pot.sticker } : {}) };
   // An ongoing copy without its months shows from the year it was made for (its months would say when, otherwise).
   const since = pot.since != null ? pot.since + shift : months ? null : to;
   if (!yearly) Object.assign(next, { goal: { ...(pot.goal || {}) }, ...(since != null ? { since } : {}), ...moveDue(pot.due) });

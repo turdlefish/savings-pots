@@ -10,7 +10,8 @@ import * as M from './model.js';
 import * as store from './store.js';
 import { ownerColor, nameOf, namesOf, person } from './people.js';
 import { esc, num, parseMoney, monShort, ymLabel, money, toast, near, r2 } from './ui.js';
-import { potSticker, sticker, doneSticker, cheerSticker } from './stickers.js';
+import { potSticker, groupSticker, sticker, doneSticker, cheerSticker } from './stickers.js';
+import { mountReorder, dragging } from './reorder.js';
 
 let host = null, state = null, on = null;
 let rowsByKey = new Map();
@@ -48,12 +49,16 @@ export function mountGrid(el, handlers) {
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => measure());
   let rz = 0;
   addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(measure); });
+  // Hold & drag a pot or a group to move it (reorder.js); the sheet waits to redraw till it's dropped.
+  mountReorder(host, { onMove: (item, to) => on.move(item, to), onIdle: () => on.idle && on.idle() });
 }
+export const isDragging = dragging;
 
 /**
  * st: { year, who: 'a' | 'b' | 'j', span: 1 | 2, per: 'month' | 'fortnight', next, done, cheer (till the money's in), boxes: 'off' | 'soft' | 'washi',
  *       fold (the names column shows just the stickers), paid: { planned, done, paid, known } (Honey Pots, this month),
- *       potYears: 'both' | 'first' | 'second' (with 2 years: both years' pots, or just one year's) }
+ *       potYears: 'both' | 'first' | 'second' (with 2 years: both years' pots, or just one year's),
+ *       marks: ['YYYY-MM'] (months highlighted down the sheet), foldGroups: [groupId] (groups with their pots folded away) }
  */
 export function renderGrid(st) {
   state = st;
@@ -79,6 +84,7 @@ export function renderGrid(st) {
   const by = rows.some(r => M.duesOf(r).length);
   const g = {
     years, months, first, last, now: M.nowYM(), fn: st.per === 'fortnight', early, late, by, figs, boxes, paid: st.paid || null,
+    marks: new Set(st.marks || []),   // months you tapped: highlighted down their column
     colour: M.potColours(),   // each pot's box colour, the same on every tab and year
     span: 4 + (by ? 1 : 0) + (early ? 1 : 0) + months.length + (late ? 1 : 0),
   };
@@ -91,19 +97,19 @@ export function renderGrid(st) {
     <th class="c-num c-amt" scope="col">Amount</th><th class="c-num c-tot" scope="col">Total</th>
     <th class="c-diff" scope="col" title="Total take away Amount, and stickers">±</th>${by ? '<th class="c-by" scope="col" title="When the money is needed">By</th>' : ''}
     ${early ? `<th class="c-num c-out" scope="col" title="Brought over, and money put in before ${years[0]}">Before<small>${years[0]}</small></th>` : ''}
-    ${months.map(ym => `<th class="c-m${cls(g, ym)}${paidCls(g, ym)}" scope="col" data-ym="${ym}"${paidTitle(g, ym)}>${ym.endsWith('-01') && years.length > 1 ? `<span class="ytape" style="--yc:var(--c${yearC(+ym.slice(0, 4))})">${ym.slice(0, 4)}</span>` : ''}<span class="mn">${monShort(ym)}</span></th>`).join('')}
+    ${months.map(ym => `<th class="c-m${cls(g, ym)}${paidCls(g, ym)}" scope="col" data-ym="${ym}"${paidTitle(g, ym)}>${ym.endsWith('-01') && years.length > 1 ? `<span class="ytape" style="--yc:var(--c${yearC(+ym.slice(0, 4))})">${ym.slice(0, 4)}</span>` : ''}<span class="mn">${monShort(ym)}</span>${markBtn(g, ym)}</th>`).join('')}
     ${late ? `<th class="c-num c-out" scope="col" title="Money already planned for these pots after ${years[years.length - 1]}">After<small>${years[years.length - 1]}</small></th>` : ''}
   </tr></thead>`;
 
   const gap = `<tr class="gap fz"><td colspan="${g.span}"></td></tr>`;
   const people = sec === 'j' ? slots.map(x => personRows(x, g, { shared: true }) + gap).join('') : personRows(sec, g) + gap;
-  const pots = rows.map((r, i) => potRows(r, i, slots, sec, g)).join('');
+  const pots = listRows(rows, slots, sec, g, st);
   const sharedLine = sec === 'j' ? '' : sharedRow(sec, g);
   const secName = sec === 'j' ? 'Shared pots' : nameOf(sec);
   const body = `<tbody class="blk" data-sec="${sec}" style="--pc:${esc(ownerColor(sec))}">
       <tr class="sec-h"><th class="c-name" scope="rowgroup" title="${esc(secName)}"><span class="tape"><span class="lf">${esc(secName)}</span><span class="ls">${esc(sec === 'j' ? 'S' : secName[0])}</span></span>${sticker('svg:sparkles', { cls: 'doodle', key: 'sec' + sec, max: 10 })}</th><td colspan="${g.span - 1}"></td></tr>
       ${people}${pots}${sharedLine}
-      <tr class="add"><th class="c-name"><button class="addbtn" data-add="${sec}" title="Add a pot">＋<span class="lf"> Add a pot</span></button></th><td colspan="${g.span - 1}"></td></tr>
+      <tr class="add"><th class="c-name"><span class="addbtns"><button class="addbtn" data-add="${sec}" title="Add a pot">＋<span class="lf"> Add a pot</span></button><button class="addbtn grpbtn" data-addgrp="${sec}" title="Put some pots under a name">＋ Group</button></span></th><td colspan="${g.span - 1}"></td></tr>
     </tbody>`;
 
   // Keep the cell you're in, and where the sheet is scrolled to.
@@ -132,6 +138,25 @@ function measure() {
   if (!t) return;
   frozenAt(t);
   frozenRows(t);
+  drawMarks(t);
+}
+/**
+ * A highlighted month: a highlighter stroke down its whole column, on the paper under the sheet's numbers, so it
+ * scrolls with the month (and slides under the names and figures that stay put). The heading and the rows that stay
+ * put are marked on themselves (they cover what scrolls under them).
+ */
+function drawMarks(t) {
+  host.querySelectorAll('.mkcol').forEach(n => n.remove());
+  const ths = t.querySelectorAll('thead th.c-m.mk');
+  if (!ths.length) return;
+  const hr = host.getBoundingClientRect(), tr = t.getBoundingClientRect();
+  const top = tr.top - hr.top + host.scrollTop - host.clientTop;
+  for (const th of ths) {
+    const r = th.getBoundingClientRect(), d = document.createElement('div');
+    d.className = 'mkcol';
+    d.style.cssText = `left:${r.left - hr.left + host.scrollLeft - host.clientLeft}px;top:${top}px;width:${r.width}px;height:${tr.height}px`;
+    host.appendChild(d);
+  }
 }
 /**
  * Scrolling across, Amount, Total and ± stay put right after the names, where they really are (a column grows to fit
@@ -169,8 +194,13 @@ function frozenRows(t) {
   host.style.setProperty('--frozen-h', (on ? head + block : head) + 'px');
 }
 
-/** This month, and the first month of a year when two years show side by side. */
-const cls = (g, ym) => (ym === g.now ? ' now' : '') + (g.years.length > 1 && ym.endsWith('-01') && ym > g.first ? ' ys' : '');
+/** This month, the first month of a year when two years show side by side, and a month you highlighted. */
+const cls = (g, ym) => (ym === g.now ? ' now' : '') + (g.years.length > 1 && ym.endsWith('-01') && ym > g.first ? ' ys' : '') + (g.marks.has(ym) ? ' mk' : '');
+/** A month's heading is a button: tap it to highlight the month down the sheet, tap it again to take that off. */
+const markBtn = (g, ym) => {
+  const on = g.marks.has(ym), t = on ? `Take the highlight off ${ymLabel(ym)}` : `Highlight ${ymLabel(ym)}`;
+  return `<button type="button" class="mbtn" data-mark="${ym}" aria-pressed="${on}" title="${t}" aria-label="${t}"></button>`;
+};
 /** Each year has a colour of its own (its pots' year tags, its washi tape in the heading, its button above the names). */
 export const yearC = y => [2, 4, 1, 3, 0][((y % 5) + 5) % 5];
 /** With 2 years: both years' pots, or just the first's or the second's (ongoing pots show either way). */
@@ -248,7 +278,53 @@ function nameButton(r, g) {
 }
 const APART = '<span class="tag" title="Kept apart: not counted in this person’s In pots">apart</span>';
 
-function potRows(r, i, slots, sec, g) {
+/**
+ * The pots in their tab's order: the groups and the pots outside one. A group's row has its pots' sums, with its pots
+ * under it (unless it's folded). A group shows when one of its pots is on this sheet, or while it has none yet.
+ */
+function listRows(rows, slots, sec, g, st) {
+  const byPot = new Map();
+  for (const r of rows) { if (!byPot.has(r.pot.id)) byPot.set(r.pot.id, []); byPot.get(r.pot.id).push(r); }
+  const shut = new Set(st.foldGroups || []);
+  let i = 0, html = '';
+  for (const item of M.listOf(sec)) {
+    if (item.pot) { for (const r of byPot.get(item.pot.id) || []) html += potRows(r, i++, slots, sec, g); continue; }
+    const kids = item.pots.flatMap(p => byPot.get(p.id) || []);
+    if (!kids.length && item.pots.length) continue;
+    const folded = shut.has(item.group.id);
+    html += groupRows(item.group, kids, slots, sec, g, { folded, count: item.pots.length });
+    if (!folded) for (const r of kids) html += potRows(r, i++, slots, sec, g, item.group.id);
+  }
+  return html;
+}
+
+/** A group's row (one for each of you on Shared): its name, how many pots, and their sums. Tap the name to change it. */
+function groupRows(grp, kids, slots, sec, g, { folded, count }) {
+  const shared = sec === 'j', rowSlots = shared ? slots : [sec];
+  const show = v => (g.fn ? perFortnight(v) : v);
+  return rowSlots.map((s, j) => {
+    const mine = kids.filter(r => r.slots.includes(s)), figs = mine.map(r => g.figs.get(r.key + '|' + s)).filter(Boolean);
+    const add = f => figs.reduce((t, x) => t + (+f(x) || 0), 0);
+    const amt = add(x => x.target), tot = add(x => x.total), early = add(x => x.earlier), late = add(x => x.later), d = r2(tot - amt);
+    let diff = '', dc = '';
+    if (amt > 0) { if (d < -0.5) { diff = num(d); dc = 'under'; } else { diff = d >= 0.5 ? num(d, { sign: true }) : '✓'; dc = 'ok'; } }
+    else if (!near(d, 0)) { diff = num(d, { sign: true }); dc = 'more'; }
+    const whose = shared ? `<span class="pill" style="--wc:${esc(person(s).color)}">${esc(nameOf(s))}</span>` : '';
+    const title = folded ? `Show the pots in ${grp.name}` : `Fold the pots in ${grp.name} away`;
+    const name = j === 0 ? `<button type="button" class="gfold" data-gfold="${esc(grp.id)}" aria-expanded="${!folded}" title="${esc(title)}" aria-label="${esc(title)}">${folded ? '▸' : '▾'}</button><button class="pname gname" data-grp="${esc(grp.id)}" title="${esc(grp.name)}">${sticker(groupSticker(grp), { cls: 'tsk', key: grp.id, max: 7 })}<span class="pn">${esc(grp.name)}</span><span class="gcount" title="${count} pot${count === 1 ? '' : 's'}">${count}</span></button>` : '';
+    const cells = g.months.map(ym => { const v = mine.reduce((t, r) => t + M.monthValue(r, s, ym), 0); return `<td class="c-m ro${cls(g, ym)}">${near(v, 0) ? '' : num(show(v))}</td>`; }).join('');
+    return `<tr class="grp${folded ? ' gshut' : ''}${shared ? ` pp ${j === 0 ? 'p1' : 'p2'}` : ''}" data-item="grp:${esc(grp.id)}"${shared ? ` style="--pp:${esc(person(s).color)}"` : ''}>
+      <th class="c-name" scope="row"><div class="nm">${name}${whose}</div></th>
+      <td class="c-num c-amt ro">${amt ? num(amt) : ''}</td><td class="c-num c-tot ro">${tot ? num(tot) : ''}</td>
+      <td class="c-diff ${dc}"${amt > 0 && d >= 0.5 ? ` title="${esc(`${money(d)} past ${money(amt)}`)}"` : ''}>${diff}</td>
+      ${g.by ? '<td class="c-by"></td>' : ''}${g.early ? `<td class="c-num c-out ro">${near(early, 0) ? '' : `<span class="v">${num(early)}</span>`}</td>` : ''}
+      ${cells}
+      ${g.late ? `<td class="c-num c-out ro">${near(late, 0) ? '' : `<span class="v">${num(late)}</span>`}</td>` : ''}
+    </tr>`;
+  }).join('');
+}
+
+function potRows(r, i, slots, sec, g, inGroup = null) {
   const rowSlots = r.slots.filter(s => slots.includes(s)), shared = sec === 'j';
   return rowSlots.map((s, j) => {
     const f = g.figs.get(r.key + '|' + s), due = M.dueStatus(r, s), first = j === 0;
@@ -299,11 +375,11 @@ function potRows(r, i, slots, sec, g) {
       return monthCell(g, ym, `c|${r.key}|${s}|${ym}`, v, `${label}, ${ymLabel(ym)}`, v < 0 ? 'neg' : '', mark, flag);
     }).join('');
     const before = near(f.earlier, 0) ? '' : `<span class="v">${num(f.earlier)}</span>`, after = near(f.later, 0) ? '' : `<span class="v">${num(f.later)}</span>`;
-    const rowCls = `pot z${i % 2}${shared ? ` pp ${first ? 'p1' : 'p2'}` : ''}${r.other ? ' other' : ''}${full ? ' reached' : ''}`;
+    const rowCls = `pot z${i % 2}${shared ? ` pp ${first ? 'p1' : 'p2'}` : ''}${r.other ? ' other' : ''}${full ? ' reached' : ''}${inGroup ? ' ingrp' : ''}`;
     const c = g.colour.get(r.pot.id) ?? i;
     // On Shared each row's boxes are in that person's colour, so whose row it is shows across the months too.
     const bc = shared ? esc(person(s).color) : `var(--c${c % 9})`;
-    return `<tr class="${rowCls}" style="--bc:${bc};--pat:var(--pat${c % 3})${shared ? `;--pp:${esc(person(s).color)}` : ''}">
+    return `<tr class="${rowCls}" data-item="pot:${esc(r.pot.id)}"${inGroup ? ` data-in="${esc(inGroup)}"` : ''} style="--bc:${bc};--pat:var(--pat${c % 3})${shared ? `;--pp:${esc(person(s).color)}` : ''}">
       <th class="c-name" scope="row"><div class="nm">${first ? nameButton(r, g) : ''}${apart}${whose}</div></th>
       <td class="c-num c-amt">${cellInput(`a|${r.key}|${s}`, 'amt', f.target, `${label} amount`)}</td>
       <td class="c-num c-tot ro${outside ? ' outside' : ''}"${outside ? ` title="${esc('Counts ' + outside + ' too')}"` : ''}>${f.total ? num(f.total) : ''}</td>
@@ -346,12 +422,20 @@ function commit(inp, { quiet = false } = {}) {
 
 function onClick(e) {
   if (e.target.closest('[data-fold]')) { on.toggleFold(); return; }
+  const mk = e.target.closest('[data-mark]');
+  if (mk) { on.toggleMark(mk.dataset.mark); return; }
   const py = e.target.closest('[data-potyears]');
   if (py) { on.setPotYears(py.dataset.potyears); return; }
   const p = e.target.closest('[data-pot]');
   if (p) { const r = rowsByKey.get(p.dataset.pot); if (r) on.openPot(r); return; }
   const d = e.target.closest('[data-due]');
   if (d) { const r = rowsByKey.get(d.dataset.due); if (r) on.openPot(r, { focus: 'due' }); return; }
+  const gf = e.target.closest('[data-gfold]');
+  if (gf) { on.toggleGroupFold(gf.dataset.gfold); return; }
+  const gn = e.target.closest('[data-grp]');
+  if (gn) { on.openGroup(gn.dataset.grp); return; }
+  const ag = e.target.closest('[data-addgrp]');
+  if (ag) { on.addGroup(ag.dataset.addgrp); return; }
   const a = e.target.closest('[data-add]');
   if (a) { on.addPot(a.dataset.add); return; }
   if (e.target.closest('[data-goshared]')) { on.showShared(); return; }
