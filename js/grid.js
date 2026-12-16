@@ -255,14 +255,19 @@ function potRows(r, i, slots, sec, g) {
     const p = M.progress(r, s);
     // Done once the Total reaches the Amount, like the spreadsheet: the row goes green and ± gets the done sticker.
     // With encouraging stickers on, a done pot whose months are still to come gets one of those until the money's in.
+    // Past the Amount, how far past goes under the sticker in green (+1,519), noted like a shortfall is.
     const full = f.target > 0 && f.diff != null && f.diff > -0.5;
     let diff = '', diffCls = '', diffTitle = '';
     if (f.diff != null && f.target > 0) {
       if (full) {
-        diffCls = 'stuck ok';
-        diffTitle = p.reached ? `Done: ${money(p.have)} in of ${money(f.target)}` : `Done: the months add up to ${money(f.target)} (${money(p.have)} in so far)`;
-        diff = state.cheer && !p.reached ? sticker(cheerSticker(r.key + s, p.share), { cls: 'ssk', key: r.key + s + 'c', max: 10 })
-          : state.done === 'off' ? '✓' : sticker(doneSticker(r.key + s, state.done), { cls: 'ssk', key: r.key + s + 'd', max: 10 });
+        const past = f.diff >= 0.5 ? f.diff : 0;
+        diffCls = past ? 'stuck ok past' : 'stuck ok';
+        diffTitle = past ? `Done: ${money(past)} past ${money(f.target)}`
+          : p.reached ? `Done: ${money(p.have)} in of ${money(f.target)}` : `Done: the months add up to ${money(f.target)} (${money(p.have)} in so far)`;
+        const stk = state.cheer && !p.reached ? sticker(cheerSticker(r.key + s, p.share), { cls: 'ssk cheer', key: r.key + s + 'c', max: 10 })
+          : state.done === 'off' ? '<span class="tick">✓</span>' : sticker(doneSticker(r.key + s, state.done), { cls: 'ssk', key: r.key + s + 'd', max: 10 });
+        const pv = num(past, { sign: true });   // a long one (+12,345.67) a little smaller, to stay in the 3 squares
+        diff = past ? `<span class="plus">${stk}<span class="pv${pv.length > 9 ? ' long' : ''}">${pv}</span></span>` : stk;
       } else {
         diff = num(f.diff); diffCls = 'under';
         diffTitle = `${money(-f.diff)} more to plan to reach ${money(f.target)}`;
