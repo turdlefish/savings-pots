@@ -281,19 +281,28 @@ const APART = '<span class="tag" title="Kept apart: not counted in this personâ€
 /**
  * The pots in their tab's order: the groups and the pots outside one. A group's row has its pots' sums, with its pots
  * under it (unless it's folded). A group shows when one of its pots is on this sheet, or while it has none yet.
+ * A line across the sheet goes above each group and under its last pot, so it's clear where it starts and ends
+ * (one line between two groups, and none above a group that's first, under the dotted line).
  */
 function listRows(rows, slots, sec, g, st) {
   const byPot = new Map();
   for (const r of rows) { if (!byPot.has(r.pot.id)) byPot.set(r.pot.id, []); byPot.get(r.pot.id).push(r); }
   const shut = new Set(st.foldGroups || []);
-  let i = 0, html = '';
+  const line = `<tr class="gdiv" aria-hidden="true"><td colspan="${g.span}"></td></tr>`;
+  let i = 0, html = '', lined = true;   // lined: what's just above is a line already (the dotted one, or a group's)
   for (const item of M.listOf(sec)) {
-    if (item.pot) { for (const r of byPot.get(item.pot.id) || []) html += potRows(r, i++, slots, sec, g); continue; }
+    if (item.pot) {
+      for (const r of byPot.get(item.pot.id) || []) { html += potRows(r, i++, slots, sec, g); lined = false; }
+      continue;
+    }
     const kids = item.pots.flatMap(p => byPot.get(p.id) || []);
     if (!kids.length && item.pots.length) continue;
     const folded = shut.has(item.group.id);
+    if (!lined) html += line;
     html += groupRows(item.group, kids, slots, sec, g, { folded, count: item.pots.length });
-    if (!folded) for (const r of kids) html += potRows(r, i++, slots, sec, g, item.group.id);
+    if (!folded) kids.forEach((r, n) => { html += potRows(r, i++, slots, sec, g, item.group.id, n === kids.length - 1); });
+    html += line;
+    lined = true;
   }
   return html;
 }
@@ -324,7 +333,8 @@ function groupRows(grp, kids, slots, sec, g, { folded, count }) {
   }).join('');
 }
 
-function potRows(r, i, slots, sec, g, inGroup = null) {
+/** A pot's row (one for each of you on Shared). In a group: inGroup is its id, and last whether it's the group's last pot (â””). */
+function potRows(r, i, slots, sec, g, inGroup = null, last = false) {
   const rowSlots = r.slots.filter(s => slots.includes(s)), shared = sec === 'j';
   return rowSlots.map((s, j) => {
     const f = g.figs.get(r.key + '|' + s), due = M.dueStatus(r, s), first = j === 0;
@@ -375,7 +385,7 @@ function potRows(r, i, slots, sec, g, inGroup = null) {
       return monthCell(g, ym, `c|${r.key}|${s}|${ym}`, v, `${label}, ${ymLabel(ym)}`, v < 0 ? 'neg' : '', mark, flag);
     }).join('');
     const before = near(f.earlier, 0) ? '' : `<span class="v">${num(f.earlier)}</span>`, after = near(f.later, 0) ? '' : `<span class="v">${num(f.later)}</span>`;
-    const rowCls = `pot z${i % 2}${shared ? ` pp ${first ? 'p1' : 'p2'}` : ''}${r.other ? ' other' : ''}${full ? ' reached' : ''}${inGroup ? ' ingrp' : ''}`;
+    const rowCls = `pot z${i % 2}${shared ? ` pp ${first ? 'p1' : 'p2'}` : ''}${r.other ? ' other' : ''}${full ? ' reached' : ''}${inGroup ? ` ingrp${last ? ' glast' : ''}` : ''}`;
     const c = g.colour.get(r.pot.id) ?? i;
     // On Shared each row's boxes are in that person's colour, so whose row it is shows across the months too.
     const bc = shared ? esc(person(s).color) : `var(--c${c % 9})`;

@@ -184,14 +184,15 @@ col.w-m { width: var(--m-w); }
   clip-path: polygon(4px 0, calc(100% - 3px) 0, 100% 30%, calc(100% - 4px) 55%, 100% 80%, calc(100% - 2px) 100%, 3px 100%, 0 75%, 4px 50%, 0 22%);
 }
 
-/* A month you tapped: a highlighter stroke down its column in this palette's pen colour (grid.js drawMarks puts it on
-   the paper under the numbers, so it scrolls with the month; the heading and the rows that stay put get it themselves) */
-:root { --mk: color-mix(in srgb, var(--circle) 22%, transparent); --mkblend: multiply; }
-:root[data-theme="dark"] { --mk: color-mix(in srgb, var(--circle) 16%, transparent); --mkblend: normal; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --mk: color-mix(in srgb, var(--circle) 16%, transparent); --mkblend: normal; } }
+/* A month you tapped: a lilac highlighter stroke down its column (grid.js drawMarks puts it on the paper under the
+   numbers, so it scrolls with the month; the heading and the rows that stay put get it themselves). Lilac in every
+   palette: never red or green (short and done), and over any box's pastel it stays lilac-ish, never turns green. */
+:root { --mkc: #A68CF0; --mk: color-mix(in srgb, var(--mkc) 34%, transparent); --mkblend: multiply; }
+:root[data-theme="dark"] { --mkc: #B9A7FF; --mk: color-mix(in srgb, var(--mkc) 19%, transparent); --mkblend: normal; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --mkc: #B9A7FF; --mk: color-mix(in srgb, var(--mkc) 19%, transparent); --mkblend: normal; } }
 .mkcol { position: absolute; z-index: 0; pointer-events: none; background: var(--mk); mix-blend-mode: var(--mkblend); }
 .grid.fzon tr.fz > td.mk::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--mk); mix-blend-mode: var(--mkblend); }
-.grid thead th.c-m.mk { background-color: color-mix(in srgb, var(--circle) 20%, var(--paper2)); }
+.grid thead th.c-m.mk { background-color: color-mix(in srgb, var(--mkc) 30%, var(--paper2)); }
 .mbtn { position: absolute; inset: 0; z-index: 1; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; border-radius: 0; }
 .mbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: -3px; border-radius: 6px; }
 
@@ -272,8 +273,11 @@ col.w-m { width: var(--m-w); }
 .grid tr.sharedline { --tint: color-mix(in srgb, #F2B33D 12%, transparent); }
 .grid tr.sharedline td { color: var(--muted); }
 
-/* Groups: a name over some pots, like subtasks. Its row has their sums; its pots sit under it, set in, with a dotted
-   line down beside them (▾ folds them away). Its Amount isn't typed in: it's its pots' Amounts added up. */
+/* Groups: a name over some pots, like subtasks. Its row has their sums; its pots sit under it, set in by about a
+   sticker, joined to it by a line down from its sticker (├ to each pot, └ at the last), and a line across the sheet
+   above and below the lot (▾ folds them away). Its Amount isn't typed in: it's its pots' Amounts added up. */
+:root { --gline: color-mix(in srgb, var(--ink) 36%, transparent); --gin: 44px; --gx: 28px; }
+.grid tr.gdiv td { height: var(--u); padding: 0; background: linear-gradient(var(--gline), var(--gline)) 0 50% / 100% 2px no-repeat; }
 .grid tr.grp { --tint: color-mix(in srgb, var(--ink) 6%, transparent); }
 .grid tr.grp td { font-weight: 700; color: var(--ink); }
 .grid tr.grp td.c-amt { padding: 0 4px 0 1px; }
@@ -285,8 +289,13 @@ col.w-m { width: var(--m-w); }
 .gfold { flex: none; border: 0; background: none; padding: 0; width: 20px; height: 26px; margin: 0 -3px 0 -9px; border-radius: 6px; cursor: pointer; color: color-mix(in srgb, var(--ink) 60%, transparent); font-size: 14px; line-height: 1; }
 .gfold:hover { color: var(--ink); background: var(--hover); }
 .gfold:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.grid tr.ingrp .nm { position: relative; padding-left: 20px; }
-.grid tr.ingrp .nm::before { content: ''; position: absolute; left: 3px; top: 0; bottom: 0; border-left: 2px dotted var(--grid2); pointer-events: none; }
+.grid tr.ingrp .nm { position: relative; padding-left: var(--gin); }
+.grid tr.ingrp .nm::before, .grid tr.ingrp .nm::after { content: ''; position: absolute; left: var(--gx); pointer-events: none; }
+.grid tr.ingrp .nm::before { top: 0; bottom: 0; border-left: 2px solid var(--gline); }                         /* the line down */
+.grid tr.ingrp .nm::after { top: calc(50% - 1px); width: calc(var(--gin) - var(--gx) - 4px); border-top: 2px solid var(--gline); }   /* ├ across to the pot */
+.grid tr.ingrp.glast .nm::before { bottom: calc(50% - 1px); width: calc(var(--gin) - var(--gx) - 6px); border-bottom: 2px solid var(--gline); border-bottom-left-radius: 7px; }   /* └ */
+.grid tr.ingrp.glast .nm::after, .grid tr.ingrp.p2 .nm::after { display: none; }   /* Shared: the second person's row has no name, so no ├ */
+.grid tr.ingrp.glast.p2 .nm::before { display: none; }                               /* …and the line has already stopped at the └ */
 .addbtn.grpbtn { margin-left: 8px; }
 .addbtns { display: inline-flex; align-items: center; width: 0; white-space: nowrap; }   /* never widens the names column (it can run on past it) */
 :root.fold .addbtns { width: auto; }
@@ -661,8 +670,7 @@ button.due.over { background: var(--over-bg); }
 :root.fold .foldbtn { right: 50%; transform: translateX(50%); }
 :root.fold .gcount, :root.fold .addbtn.grpbtn { display: none; }
 :root.fold .gfold { width: 12px; margin: 0; font-size: 10px; }
-:root.fold .grid tr.ingrp .nm { padding-left: 4px; }
-:root.fold .grid tr.ingrp .nm::before { left: -1px; }
+:root.fold { --gin: 14px; --gx: 1px; }
 
 /* ── This month's circle once Honey Pots has every pot ticked paid: green, with a tick ── */
 .grid thead th.now.paid .mn::after { border-color: var(--ok); border-width: 2.2px; }
@@ -719,8 +727,7 @@ button.due.over { background: var(--over-bg); }
   .grid td.c-diff .plus .stk-word { font-size: 9.5px; }
   .grid td.c-diff .pv { font-size: 11px; }
   .grid td.c-diff .pv.long { font-size: 9.5px; }
-  .grid tr.ingrp .nm { padding-left: 12px; }   /* a group's pots set in less, so the names column stays narrow */
-  .grid tr.ingrp .nm::before { left: 1px; }
+  :root:not(.fold) { --gin: 31px; --gx: 19px; }   /* a group’s pots: set in a little less than on a computer (smaller stickers, and their sticker still clear of Amount in the strip) */
   #dlg { align-items: flex-end; padding: 0; }
   .dialog, .dialog.wide { width: 100%; border-radius: 18px 18px 0 0; max-height: 90dvh; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }

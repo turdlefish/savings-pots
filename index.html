@@ -6,10 +6,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Savings Pots</title>
 <meta name="description" content="Our savings pots for the year, month by month.">
-<meta name="theme-color" content="#EAF4C8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#1D2117" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FCEBEC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#FCEBEC" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<script>try { var t = JSON.parse(localStorage.getItem('sheet:pref:theme')); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<script>
+// Day or Night before anything shows. A new browser starts on Day with the Sakura palette (since 1.14). One that was
+// already signed in before then keeps the look it had (Matcha, Day or Night like the device) till it's changed in Settings.
+try {
+  var P = 'sheet:pref:', ls = localStorage;
+  if (ls.getItem(P + 'lookSince') == null) {
+    var s = JSON.parse(ls.getItem('sheet:session') || 'null');
+    if (s && !s.example) {
+      if (ls.getItem(P + 'palette') == null) ls.setItem(P + 'palette', '"matcha"');
+      if (ls.getItem(P + 'theme') == null) ls.setItem(P + 'theme', '"auto"');
+    }
+    ls.setItem(P + 'lookSince', '"1.14"');
+  }
+  var t = JSON.parse(ls.getItem(P + 'theme') || '"light"');
+  if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+} catch (e) {}
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Hachi+Maru+Pop&family=Zen+Maru+Gothic:wght@500;700;900&display=swap">

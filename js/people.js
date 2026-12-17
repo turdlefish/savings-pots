@@ -27,9 +27,11 @@ export function pref(key, fallback) {
 }
 export function setPref(key, value) { try { localStorage.setItem(NS + ':pref:' + key, JSON.stringify(value)); } catch (e) {} }
 
-// Light or dark (per browser): 'auto' follows the computer or phone.
+// Light or dark (per browser): 'auto' follows the computer or phone. A new browser starts on Day (index.html keeps
+// the look a browser that was already signed in before 1.14 had: like the device).
+export const DEFAULT_THEME = 'light';
 export function applyTheme() {
-  const t = pref('theme', 'auto');
+  const t = pref('theme', DEFAULT_THEME);
   if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
   else delete document.documentElement.dataset.theme;
 }

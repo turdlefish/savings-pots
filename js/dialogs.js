@@ -3,7 +3,7 @@
 import * as M from './model.js';
 import * as store from './store.js';
 import { CONFIG, VERSION, canSync } from './config.js';
-import { person, nameOf, ownerName, COLORS, saveProfile, pref, setPref } from './people.js';
+import { person, nameOf, ownerName, COLORS, saveProfile, pref, setPref, DEFAULT_THEME } from './people.js';
 import { PALETTES, PAPERS, currentPalette, currentPaper, applyLook, paletteCard } from './theme.js';
 import { esc, num, parseMoney, money, uid, ymLabel, openDialog, closeDialog, confirmDialog, toast, copyText } from './ui.js';
 import { seedAvailable, importSheet } from './importer.js';
@@ -344,7 +344,7 @@ export async function settingsDialog(ctx) {
       <small class="hint">Your partner joins with this code (the same one as your other apps).</small></div>` : ''}
     ${store.isExample() ? '<div class="field"><span>Example pots</span><div class="muted">Only in this browser: nothing is saved or sent anywhere.</div></div>'
       : `<div class="field"><span>Sync</span><div class="coderow"><span class="muted">${esc(syncText)}${CONFIG.mock ? ' · test server' : ''}</span>${canSync() ? '<button type="button" class="btn ghost sm" data-sync>Sync now</button>' : ''}</div></div>`}
-    <div class="field"><span>Look</span>${seg('theme', [['auto', 'Same as this device'], ['light', 'Day'], ['dark', 'Night']], pref('theme', 'auto'))}</div>
+    <div class="field"><span>Look</span>${seg('theme', [['auto', 'Same as this device'], ['light', 'Day'], ['dark', 'Night']], pref('theme', DEFAULT_THEME))}</div>
     <div class="field"><span>Palette</span><div class="pal-grid" id="sd-pals">${PALETTES.map(p => paletteCard(p, p.id === currentPalette().id)).join('')}</div></div>
     <div class="field"><span>Paper</span>${seg('paper', PAPERS, currentPaper())}</div>
     <div class="field"><span>Gantt chart</span>${seg('boxes', [['off', 'Off'], ['soft', 'Soft box'], ['washi', 'Washi tape']], pref('boxes', 'washi'))}

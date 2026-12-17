@@ -1,6 +1,6 @@
 // Moving pots about, like a to-do list: hold a pot's name (or a group's) and drag it up or down the sheet.
 // On a computer, press and drag. On a phone, hold it a moment until it lifts, then drag (a quick swipe still scrolls).
-// A line shows where it will go. Just under a group's pots there are two places at the same height: the line goes
+// A line shows where it will go. On the line under a group's pots there are two places at the same height: it goes
 // further in when it's going into the group (drag a little to the right) and stays out when it's not (to the left),
 // like making a subtask. Near the top or bottom the sheet scrolls along. Escape puts it back.
 // Rows are found by their data-item ("pot:<id>" or "grp:<id>") and data-in (the group a pot is in), from grid.js.
@@ -102,7 +102,7 @@ export function mountReorder(host, { onMove, onIdle }) {
     drag.gap = best;
     if (!best) { line.hidden = true; return; }
     line.hidden = false;
-    const inset = 8 + best.indent * 26;
+    const inset = 8 + best.indent * 36;   // into a group: from where its pots' line comes down
     line.classList.toggle('noop', !!best.noop);
     line.style.cssText = `top:${tt.top - hr.top + host.scrollTop - host.clientTop + best.y - 1.5}px;left:${host.scrollLeft + inset}px;width:${Math.max(40, host.clientWidth - inset - 14)}px`;
   }
@@ -159,6 +159,7 @@ function gapsFor(t, item) {
   const where = top.findIndex(self);
   top.forEach((b, i) => gaps.push({ y: b.top, indent: 0, to: { into: null, before: b.id }, noop: !item.into && where >= 0 && (i === where || i === where + 1) }));
   if (top.length) gaps.push({ y: extentBottom(top[top.length - 1]), indent: 0, to: { into: null, before: null }, noop: !item.into && where === top.length - 1 });
+  let out = gaps;
   if (item.kind === 'pot') {
     for (const g of top.filter(b => b.kind === 'group')) {
       const list = kids(g.id), at = list.findIndex(self), mine = item.into === g.id;
@@ -169,7 +170,11 @@ function gapsFor(t, item) {
   } else {
     // A group can't go inside itself: no places within its own rows.
     const me = top.find(self);
-    if (me) { const a = me.top, z = extentBottom(me); return gaps.filter(g => g.y <= a + 0.5 || g.y >= z - 0.5); }
+    if (me) { const a = me.top, z = extentBottom(me); out = gaps.filter(g => g.y <= a + 0.5 || g.y >= z - 0.5); }
   }
-  return gaps;
+  // The line across the sheet above and under a group (grid.js): a place at either edge of it moves to its middle, so
+  // "the end of the group" and "after the group" are at the same height again (in or out by how far right).
+  const lines = [...t.querySelectorAll('tbody tr.gdiv')].map(tr => { const r = tr.getBoundingClientRect(); return { a: r.top - tt, z: r.bottom - tt }; });
+  for (const g of out) { const l = lines.find(l => g.y >= l.a - 0.5 && g.y <= l.z + 0.5); if (l) g.y = (l.a + l.z) / 2; }
+  return out;
 }

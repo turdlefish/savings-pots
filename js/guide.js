@@ -23,7 +23,7 @@ const SECTIONS = [
     'The see-through boxes show the months each pot is saved in. <b>Before</b> and <b>After</b> are its money in other years.',
     'This month is circled in pen. It goes green with a ✓ when every pot this month is ticked paid in Honey Pots.',
     'A little flag marks the month a pot’s money is needed by: green if it’ll be there, red if it’s short.',
-    'Tap a month’s name to highlight it down the sheet; tap it again to take that off.',
+    'Tap a month’s name to highlight it down the sheet in lilac; tap it again to take that off.',
   ] },
   { id: 'type', stk: 'svg:pencil', title: 'Typing', items: [
     'Click a month and type. It saves when you leave the cell.',
@@ -37,7 +37,7 @@ const SECTIONS = [
     '<b>⧉ Duplicate</b> makes a copy just below, or puts the pot into another year: with its months, or just its name and Amount. Removing or deleting a pot has Undo straight after.',
     'On <b>Shared</b>, each pot has a row for each of you, in your own colour: your name on washi tape, and your boxes in your colour.',
     '<b>Move a pot</b>: hold its name and drag it up or down (on a phone, hold it a moment first). Undo straight after.',
-    '<b>＋ Group</b> puts pots under one name, like an offset account’s sub-accounts: its row adds them up, ▾ folds them away. Pick its pots in the group, pick a group in a pot, or drag a pot in (a little to the right, just under a group’s pots) or out.',
+    '<b>＋ Group</b> puts pots under one name, like an offset account’s sub-accounts: its row adds them up, ▾ folds them away. Pick its pots in the group, pick a group in a pot, or drag a pot in or out (on the line under a group: a little to the right is in, to the left is out).',
   ] },
   { id: 'years', stk: 'svg:star', title: 'Years and views', items: [
     'The years are along the top. <b>＋</b> starts the next one and copies the pots you tick.',

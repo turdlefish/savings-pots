@@ -43,7 +43,7 @@ export const PALETTES = [
     night: { bg: '#120F0D', paper2: '#2C231C', surface: '#211C17', gridc: '#FFD9B0', grid: 0.06, ink: '#FAF0E4', muted: '#D8C3AC', accent: '#FFA287', focus: '#F0C899', done: '#16883A', under: '#F8C67C', over: '#FFA08C', fill: 10, wmix: 26, sv: 15, inp: 7, left: 7, zebra: 7,
              c: ['#FFC6A0', '#FFE095', '#AFD5F2', '#D2C3F2', '#FFBFD0', '#FFBBA8', '#BEC9F6', '#ECD5B5', '#EBC1E2'] } },
 ];
-export const DEFAULT_PALETTE = 'matcha';
+export const DEFAULT_PALETTE = 'sakura';   // a new browser's (one signed in before 1.14 keeps Matcha: index.html)
 export const PAPERS = [['grid', 'Grid'], ['dots', 'Dots'], ['plain', 'Plain']];
 
 export const currentPalette = () => PALETTES.find(p => p.id === pref('palette', DEFAULT_PALETTE)) || PALETTES.find(p => p.id === DEFAULT_PALETTE);
